@@ -122,6 +122,91 @@ html[data-theme="dark"] .dental-chart {
 .tooth-detail .patient-history { max-height: min(24rem, 50vh); overflow: auto; padding: 3px; }
 .tooth-detail .patient-history-row > div { flex-basis: 220px; }
 .tooth-actions > button { flex: 1 1 auto; }
+.tooth-actions { align-items: center; }
+.tooth-actions .select-multiple[aria-pressed="true"] { background: var(--booking-selected); color: var(--booking-accent); border-color: currentColor; }
+.tooth-selection, .condition-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--booking-muted-surface);
+  border: 1px solid var(--booking-border);
+  border-radius: 10px;
+  font-size: .83rem;
+}
+.tooth-selection { justify-content: space-between; background: var(--booking-selected); }
+.tooth-selection > strong { flex: 1 1 140px; overflow-wrap: anywhere; }
+.condition-editor { align-items: flex-end; }
+.condition-editor label, .tooth-picker {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--booking-text);
+  font-weight: 600;
+}
+.condition-editor label { flex: 1 1 9rem; }
+.condition-editor .condition-swatch { margin-bottom: 11px; }
+.condition-editor .booking-feedback { flex-basis: 100%; }
+.tooth-picker { grid-template-columns: minmax(0, 1fr); font-size: .9rem; }
+.tooth-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.tooth-choices:empty { display: none; }
+.tooth-chip, .tooth-clear {
+  border: 1px solid var(--booking-border);
+  border-radius: 9px;
+  background: var(--booking-selected);
+  color: var(--booking-accent);
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.tooth-clear { background: var(--booking-surface); color: var(--booking-muted); }
+.tooth-chip:hover, .tooth-clear:hover { border-color: currentColor; }
+.condition-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 15px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: var(--booking-muted);
+  font-size: .76rem;
+}
+.condition-key li { display: inline-flex; align-items: center; gap: 5px; }
+[data-condition="unset"] { --condition: #68798a; }
+[data-condition="healthy"] { --condition: #168354; }
+[data-condition="watch"] { --condition: #ab6603; }
+[data-condition="decay"] { --condition: #c12d42; }
+[data-condition="filled"] { --condition: #216ace; }
+[data-condition="crown"] { --condition: #8340bf; }
+[data-condition="root"] { --condition: #087885; }
+[data-condition="missing"] { --condition: #505768; }
+.condition-swatch, .condition-code {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  background: var(--condition);
+  color: white;
+  border-radius: 6px;
+  font-size: .7rem;
+  line-height: 1;
+  font-weight: 750;
+}
+.dental-chart .tooth-button:not([data-condition="unset"]) {
+  --tooth-line: color-mix(in srgb, var(--condition) 78%, var(--booking-text));
+  --tooth-fill: color-mix(in srgb, var(--condition) 29%, var(--booking-surface));
+}
+html[data-theme="dark"] .tooth-button:not([data-condition="unset"]) {
+  --tooth-line: color-mix(in srgb, var(--condition) 48%, white);
+  --tooth-fill: color-mix(in srgb, var(--condition) 55%, var(--booking-surface));
+}
+.tooth-button[data-condition="missing"] .tooth-outline { stroke-dasharray: 4 3; }
+.dental-chart .tooth-button { justify-content: flex-start; }
+.tooth-button .condition-code { display: grid; height: 1.1rem; width: 1.1rem; border-radius: 50%; }
+.tooth-button[aria-pressed="true"] { background: var(--booking-selected); border-color: var(--booking-accent); }
 .tooth-detail .back-to-teeth { justify-self: start; color: var(--booking-accent); border-color: transparent; }
 .tooth-detail .back-to-teeth::before {
   content: "";
@@ -147,6 +232,9 @@ html[data-theme="dark"] .dental-chart {
   .tooth-detail { padding: 10px; }
   .dentition-switch { width: 100%; }
   .dentition-switch button { padding-inline: 6px; }
+  .condition-editor { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 9px; }
+  .condition-editor > button, .condition-editor .booking-feedback { grid-column: 1 / -1; }
+  .condition-editor .condition-swatch { margin-bottom: 6px; }
 }
 @container teeth (max-width: 12rem) {
   .dental-diagram[data-set="primary"] .dental-quadrant { grid-template-columns: repeat(3, minmax(0, 1fr)); }

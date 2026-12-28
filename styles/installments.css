@@ -1,0 +1,120 @@
+.installment-summary, .installment-tools {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.installment-summary .workspace-panel {
+  display: grid;
+  gap: 5px;
+  align-content: center;
+  padding: 16px 18px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.installment-summary span { font-size: .83rem; font-weight: 650; color: var(--booking-muted); }
+.installment-summary strong { font-size: 1.45rem; line-height: 1.25; letter-spacing: -.02em; }
+.installment-summary small { font-size: .78rem; color: var(--booking-muted); }
+.installment-summary .workspace-panel:first-child { background: var(--booking-selected); }
+#loan-total { color: var(--booking-accent); }
+#loan-received, .payment-credit { color: var(--booking-open); }
+.payment-debit, #loan-form-error { color: var(--booking-full); }
+.collection-rate { grid-template-columns: minmax(0, 1fr) auto; }
+.loan-ring {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--booking-surface) 73%, transparent 75%),
+    conic-gradient(var(--booking-accent) var(--collected, 0%), var(--booking-border) 0%);
+}
+.loan-main .installment-filters label { flex: 1 1 145px; }
+.loan-main .installment-filters label:first-child { flex: 2 1 210px; }
+.amount-progress { display: grid; gap: 4px; min-width: 0; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.amount-progress progress { width: 100%; height: 10px; accent-color: var(--booking-accent); }
+.installment-table .workspace-actions { width: 19rem; white-space: normal; }
+.installment-table .payment-date { display: block; font-size: .8rem; }
+.installment-table .workspace-chip.is-alert { margin-top: 3px; }
+.installment-tools { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.installment-tools .workspace-panel {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+  min-width: 0;
+  padding: clamp(14px, 2vw, 20px);
+}
+.payment-planner label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: .8rem;
+  font-weight: 650;
+  color: var(--booking-muted);
+}
+.planner-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 12px; }
+.planner-inputs input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid var(--booking-border);
+  border-radius: 9px;
+  background: var(--booking-surface);
+  color: var(--booking-text);
+  font: inherit;
+  font-size: .9rem;
+}
+.planner-inputs input:read-only { background: var(--booking-muted-surface); }
+.payment-planner input:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 2px; }
+.planner-result, .loan-preview, #loan-activity li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.planner-result, .loan-preview {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--booking-muted-surface);
+  font-size: .86rem;
+}
+#planner-total { font-size: 1.1rem; color: var(--booking-accent); }
+#loan-activity { margin: 0; padding: 0; list-style: none; max-height: 245px; overflow: auto; }
+#loan-activity li { padding: 11px 3px; border-top: 1px solid var(--booking-border); font-size: .87rem; }
+#loan-activity li > div { flex: 1 1 160px; min-width: 0; }
+#loan-activity .workspace-empty { min-height: 130px; text-align: center; justify-content: center; }
+#quick-payment-field small { font-size: .75rem; color: var(--booking-muted); }
+@container (max-width: 57rem) {
+  .installment-table .workspace-actions { width: 23%; }
+  .installment-table .workspace-actions .table-button { padding-inline: 9px; }
+}
+#loan-feedback { margin: 0; font-size: .78rem; color: var(--booking-open); }
+.loan-main .workspace-header-actions { min-width: 0; }
+@container (max-width: 850px) {
+  .installment-summary { gap: 8px; }
+  .installment-summary .workspace-panel { padding: 13px; }
+  .installment-summary strong { font-size: 1.17rem; }
+  .loan-ring { display: none; }
+}
+@container (max-width: 710px) {
+  .installment-tools { grid-template-columns: minmax(0, 1fr); }
+  .installment-table .workspace-actions { width: 100%; }
+  .installment-table .workspace-actions button { flex: 1 1 auto; }
+  .loan-main .installment-filters label:first-child { flex-basis: 100%; }
+  #loan-count { width: 100%; margin-block: 4px 0; }
+}
+@container (max-width: 32rem) {
+  .installment-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .installment-summary .workspace-panel:first-child { grid-column: 1 / -1; }
+  .installment-summary .workspace-panel strong { font-size: 1.05rem; }
+}
+@container (max-width: 21rem) {
+  .installment-summary { grid-template-columns: minmax(0, 1fr); }
+  .loan-main .workspace-tabs button { flex: 1 1 auto; }
+  #loan-page { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+}

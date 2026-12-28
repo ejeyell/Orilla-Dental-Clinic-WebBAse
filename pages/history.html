@@ -88,6 +88,7 @@
                     <option value="document">Files</option>
                     <option value="note">General notes</option>
                     <option value="tooth-note">Tooth notes</option>
+                    <option value="condition">Tooth conditions</option>
                   </select>
                 </label>
                 <label>From date <input id="history-from" type="date" /></label>
@@ -167,6 +168,7 @@
       const previous = pagination.querySelector("#history-prev");
       const next = pagination.querySelector("#history-next");
       const scopeId = new URLSearchParams(location.search).get("patient");
+      if (new URLSearchParams(location.search).get("type") === "payment") typeFilter.value = "payment";
       let page = 1;
       if (scopeId !== null) {
         historyPage.querySelector("#history-all").hidden = false;
@@ -259,7 +261,8 @@
         const amount = entry.amount != null && Number.isFinite(Number(entry.amount)) ? currency.format(Number(entry.amount)) : "";
         return {
           ...entry, date, displayDate, amount, label, sortTime: moment.getTime() || 0,
-          searchText: [entry.patientName, entry.contact, entry.patientId, entry.action, entry.details, label, date, displayDate, entry.status, amount]
+          searchText: [entry.patientName, entry.contact, entry.patientId, entry.action, entry.details, label, date, displayDate, entry.status, amount,
+            ...(entry.teeth || []).map((number) => `Tooth ${number}`)]
             .filter(Boolean).join(" ").toLocaleLowerCase(),
         };
       }
