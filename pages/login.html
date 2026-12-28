@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Login | Orilla Dental Clinic</title>
+    <script src="../scripts/auth.js"></script>
+    <link rel="stylesheet" href="../styles/styles.css" />
+  </head>
+  <body class="login-page">
+    <main class="login-shell">
+      <section class="login-visual" aria-label="Orilla Dental Clinic">
+        <div class="clinic-illustration" aria-hidden="true">
+          <div class="illustration-sun"></div>
+          <div class="illustration-building">
+            <div class="illustration-roof"></div>
+            <div class="illustration-sign">ORILLA<br />DENTAL CLINIC</div>
+            <div class="illustration-door"></div>
+            <div class="illustration-window"></div>
+          </div>
+          <div class="illustration-leaf leaf-one"></div>
+          <div class="illustration-leaf leaf-two"></div>
+          <div class="illustration-leaf leaf-three"></div>
+        </div>
+      </section>
+
+      <section class="login-content">
+        <div class="login-brand">
+          <strong>ORILLA DENTAL CLINIC</strong>
+          <span>Dr. Raul A. Orilla</span>
+          <small>D E N T I S T</small>
+        </div>
+
+        <form class="login-form" id="login-form" method="post">
+          <h1>Admin Login</h1>
+          <p>Sign in to manage clinic appointments.</p>
+
+          <label for="admin-user">User</label>
+          <input id="admin-user" name="username" type="text" autocomplete="username" required />
+
+          <label for="admin-password">Password</label>
+          <input id="admin-password" name="password" type="password" autocomplete="current-password" required />
+
+          <label for="confirm-admin-password" hidden>Confirm password</label>
+          <input id="confirm-admin-password" name="confirmPassword" type="password" autocomplete="new-password" disabled hidden />
+
+          <p class="login-error" id="login-error" role="alert" hidden>Incorrect username or password.</p>
+
+          <button class="login-submit" type="submit">Continue</button>
+          <p class="demo-login-note">Admin username <strong>admin</strong></p>
+          <p class="login-security-note">Demo only: this browser-based login does not securely protect real patient information.</p>
+        </form>
+      </section>
+    </main>
+
+    <script>
+      const demoUsername = "admin";
+      const form = document.querySelector("#login-form");
+      const errorMessage = document.querySelector("#login-error");
+      const confirmationLabel = form.querySelector('[for="confirm-admin-password"]');
+      const confirmation = form.elements.confirmPassword;
+      const submitButton = form.querySelector("[type=submit]");
+      let setup = false;
+
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.hidden = false;
+      }
+
+      function renderMode() {
+        try {
+          setup = !localStorage.getItem(adminPasswordKey);
+        } catch (error) {
+          showError("Sign-in storage is unavailable in this browser.");
+          submitButton.disabled = true;
+          return;
+        }
+        form.querySelector("h1").textContent = setup ? "Set up admin access" : "Admin Login";
+        form.querySelector("h1 + p").textContent = setup
+          ? "Choose a password of at least 8 characters for this browser."
+          : "Sign in to manage clinic appointments.";
+        form.elements.password.autocomplete = setup ? "new-password" : "current-password";
+        confirmationLabel.hidden = !setup;
+        confirmation.hidden = !setup;
+        confirmation.disabled = !setup;
+        confirmation.required = setup;
+        submitButton.textContent = setup ? "Set password" : "Continue";
+      }
+      renderMode();
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const username = form.elements.username.value.trim();
+        const password = form.elements.password.value;
+        try {
+          const savedPassword = localStorage.getItem(adminPasswordKey);
+          if (setup && !savedPassword) {
+            if (username !== demoUsername || password.length < 8 || password !== confirmation.value) {
+              showError("Use the username admin and enter the same password of at least 8 characters in both fields.");
+              return;
+            }
+            localStorage.setItem(adminPasswordKey, password);
+          } else if (!savedPassword || username !== demoUsername || password !== savedPassword) {
+            renderMode();
+            showError("Incorrect username or password.");
+            form.elements.password.focus();
+            return;
+          }
+          sessionStorage.setItem(adminSessionKey, "authenticated");
+        } catch (error) {
+          console.error("Could not save the admin session:", error);
+          showError("Sign-in storage is unavailable in this browser.");
+          return;
+        }
+        window.location.assign("index.html");
+      });
+    </script>
+  </body>
+</html>

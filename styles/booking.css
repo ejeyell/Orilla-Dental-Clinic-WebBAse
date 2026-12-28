@@ -1,0 +1,107 @@
+:root {
+  --booking-surface: #fff;
+  --booking-muted-surface: #f6f8fb;
+  --booking-text: #253b4d;
+  --booking-muted: #526779;
+  --booking-border: #d9e2e9;
+  --booking-accent: #1769ad;
+  --booking-selected: #e8f3ff;
+  --booking-open: #236849;
+  --booking-open-bg: #eaf7ef;
+  --booking-full: #a1273c;
+  --booking-full-bg: #fcecf0;
+}
+
+html[data-theme="dark"] {
+  --booking-surface: #17222f;
+  --booking-muted-surface: #111c28;
+  --booking-text: #e2edf5;
+  --booking-muted: #b2c4d3;
+  --booking-border: #3a4c60;
+  --booking-accent: #91caff;
+  --booking-selected: #203b56;
+  --booking-open: #a6eac8;
+  --booking-open-bg: #19382c;
+  --booking-full: #ffc0cc;
+  --booking-full-bg: #452932;
+}
+
+.booking-calendar { display: grid; min-width: 0; gap: 9px; color: var(--booking-text); }
+.booking-calendar-navigation { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px; }
+.booking-calendar-month { font-size: .94rem; line-height: 1.3; text-align: center; }
+.booking-calendar-navigation button,
+.booking-calendar-day {
+  min-width: 0;
+  border: 1px solid var(--booking-border);
+  border-radius: 7px;
+  background: var(--booking-surface);
+  color: var(--booking-text);
+  font: inherit;
+  cursor: pointer;
+}
+.booking-calendar-navigation button { width: 38px; min-height: 36px; padding: 0; font-size: 1.3rem; line-height: 1; }
+.booking-calendar button:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 1px; }
+.booking-calendar button:hover:not(:disabled) { border-color: var(--booking-accent); }
+.booking-calendar button:disabled { opacity: .45; cursor: default; }
+.booking-calendar-weekdays,
+.booking-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.booking-calendar-weekdays { color: var(--booking-muted); font-size: .65rem; font-weight: 700; text-align: center; }
+.booking-calendar-day {
+  position: relative;
+  min-height: max(34px, 1.75rem);
+  padding: 2px 0 6px;
+  font-size: .79rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.booking-calendar-day[aria-current="date"] { text-decoration: underline; text-underline-offset: 2px; }
+.booking-calendar-day.has-bookings::after,
+.booking-calendar-day.is-full::after {
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--booking-accent);
+  content: "";
+}
+.booking-calendar-day.is-full { background: var(--booking-full-bg); color: var(--booking-full); }
+.booking-calendar-day.is-full::after { background: var(--booking-full); }
+.booking-calendar-day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--booking-accent); border-color: var(--booking-accent); }
+.booking-calendar-day[aria-pressed="true"]:not(.is-full) { background: var(--booking-selected); color: var(--booking-accent); }
+.booking-calendar-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; color: var(--booking-muted); font-size: .72rem; line-height: 1.45; }
+.booking-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.booking-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--booking-accent); }
+.booking-dot.is-full { background: var(--booking-full); }
+
+.booking-availability,
+.booking-feedback {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--booking-open-bg);
+  color: var(--booking-open);
+  font-size: .77rem;
+  font-weight: 650;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.booking-availability.is-full,
+.booking-feedback.is-error { background: var(--booking-full-bg); color: var(--booking-full); }
+
+.booking-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--booking-border);
+  border-radius: 7px;
+  background: var(--booking-surface);
+  color: var(--booking-text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.booking-select:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 1px; }

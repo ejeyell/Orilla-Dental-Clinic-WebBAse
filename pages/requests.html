@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Online Requests | Orilla Dental Clinic</title>
+    <script src="../scripts/auth.js"></script>
+    <script src="../scripts/history-log.js"></script>
+    <link rel="stylesheet" href="../styles/styles.css" />
+    <script src="../scripts/booking.js"></script>
+    <script src="../scripts/nav-state.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="dashboard">
+        <aside class="sidebar">
+          <div class="brand-block">
+            <img class="brand-mark" src="../asset/image/icon/dental-icon.png" alt="" />
+            <div class="brand-name"><span class="brand-text">ORILLA DENTAL</span><span class="brand-sub">CLINIC</span></div>
+            <div class="doctor-name">Dr. Raul A. Orilla</div>
+          </div>
+          <nav class="nav-menu" aria-label="Sidebar navigation">
+            <details class="nav-group" open>
+              <summary class="nav-group-title">Appointments</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="index.html">Today's Appointments</a>
+                <a class="nav-item" href="all-appointments.html">All Appointments</a>
+                <a class="nav-item request-nav-item active" href="requests.html" aria-current="page">Online Requests <span class="nav-count" data-pending-request-count hidden>0</span></a>
+              </div>
+            </details>
+            <details class="nav-group">
+              <summary class="nav-group-title">Clinic Management</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="price-offer.html">Price Offer</a>
+                <a class="nav-item" href="loan-customers.html">Loan Customer</a>
+                <a class="nav-item" href="history.html">History</a>
+              </div>
+            </details>
+            <details class="nav-group">
+              <summary class="nav-group-title">System</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="controls.html">Controls</a>
+                <a class="nav-item" href="settings.html">Settings</a>
+              </div>
+            </details>
+            <div class="nav-footer"><button class="nav-item logout-nav" type="button" data-logout>Log out</button></div>
+          </nav>
+        </aside>
+
+        <main class="main-panel requests-main">
+          <header class="all-appointments-header">
+            <div>
+              <h1>Online appointment requests</h1>
+              <p>Review the preferred schedule and assign a dentist before confirming.</p>
+            </div>
+          </header>
+          <section class="requests-panel" aria-label="Online appointment requests">
+            <div class="requests-toolbar">
+              <div class="request-view-tabs" role="group" aria-label="Request status filter">
+                <button type="button" class="request-view-tab is-selected" data-request-view="pending" aria-pressed="true">Pending <span id="pending-request-total">0</span></button>
+                <button type="button" class="request-view-tab" data-request-view="resolved" aria-pressed="false">Resolved <span id="resolved-request-total">0</span></button>
+              </div>
+              <p class="requests-helper">New requests appear here automatically when submitted from the customer page.</p>
+            </div>
+            <p class="booking-feedback" id="request-feedback" role="status" hidden></p>
+            <div class="request-list" id="request-list"></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      const booking = window.clinicBooking;
+      const requestList = document.querySelector("#request-list");
+      const feedback = document.querySelector("#request-feedback");
+      let activeView = "pending";
+      let saving = false;
+
+      function showFeedback(text, isError = false) {
+        feedback.textContent = text;
+        feedback.hidden = !text;
+        feedback.classList.toggle("is-error", isError);
+      }
+
+      function renderRequest(request, appointments, settings, selectedDentist) {
+        const card = document.createElement("article");
+        card.className = "online-request-card";
+        const main = document.createElement("div");
+        main.className = "online-request-main";
+        const heading = document.createElement("div");
+        heading.className = "online-request-heading";
+        const name = document.createElement("h2");
+        name.textContent = request.name || "Name not provided";
+        const status = document.createElement("span");
+        const requestStatus = request.requestStatus || "pending";
+        status.className = `request-status-tag status-${requestStatus}`;
+        status.textContent = requestStatus === "pending" ? "Pending review" : requestStatus === "confirmed" ? "Confirmed" : "Declined";
+        heading.append(name, status);
+
+        const details = document.createElement("div");
+        details.className = "online-request-details";
+        [
+          ["Contact", request.contact || "Not provided"],
+          ["Reason", request.reason || "Not provided"],
+          ["Preferred date", booking.formatDate(request.date) || "Date not recorded"],
+          ["Preferred time", booking.formatTime(request.time) || "Time not recorded"],
+          ...(requestStatus === "confirmed" ? [["Dentist", booking.dentistName(settings, request.dentistId)]] : []),
+          ["Submitted", request.submittedAt ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(request.submittedAt)) : "Submission time unavailable"],
+        ].forEach(([label, value]) => {
+          const item = document.createElement("p");
+          const key = document.createElement("strong");
+          key.textContent = `${label}: `;
+          item.append(key, document.createTextNode(value));
+          details.append(item);
+        });
+        main.append(heading, details);
+
+        const actions = document.createElement("div");
+        actions.className = "online-request-actions";
+        if (requestStatus === "pending") {
+          const hasSchedule = booking.formatDate(request.date) && booking.formatTime(request.time);
+          const slot = booking.availability(appointments, settings, request.date, request.time);
+          const issue = hasSchedule ? booking.bookingIssue(slot) : "Set a date and time in All Appointments before confirming.";
+          const label = document.createElement("label");
+          label.className = "request-dentist-label";
+          label.textContent = "Assign dentist";
+          const select = document.createElement("select");
+          select.className = "booking-select";
+          select.dataset.requestDentist = request.id;
+          select.append(new Option(issue ? "No dentist available" : "Choose a dentist", ""));
+          if (issue) select.disabled = true;
+          else slot.dentists.forEach((dentist) => select.append(new Option(dentist.name, dentist.id)));
+          if (slot.dentists.some((dentist) => dentist.id === selectedDentist)) select.value = selectedDentist;
+          label.append(select);
+          actions.append(label);
+          if (issue) {
+            const availability = document.createElement("p");
+            availability.className = "booking-availability is-full";
+            availability.textContent = issue;
+            actions.append(availability);
+            const edit = document.createElement("a");
+            edit.className = "request-schedule-link";
+            edit.href = `index.html?date=${encodeURIComponent(request.date || "")}&edit=${encodeURIComponent(request.id)}`;
+            edit.textContent = "Edit requested schedule";
+            actions.append(edit);
+          }
+          const confirmButton = document.createElement("button");
+          confirmButton.type = "button";
+          confirmButton.className = "request-confirm-btn";
+          confirmButton.dataset.action = "confirm";
+          confirmButton.dataset.id = request.id;
+          confirmButton.textContent = "Assign and confirm";
+          confirmButton.disabled = Boolean(issue) || !select.value;
+          select.addEventListener("change", () => { confirmButton.disabled = !select.value; });
+          const declineButton = document.createElement("button");
+          declineButton.type = "button";
+          declineButton.className = "request-decline-btn";
+          declineButton.dataset.action = "decline";
+          declineButton.dataset.id = request.id;
+          declineButton.textContent = "Decline";
+          actions.append(confirmButton, declineButton);
+        } else {
+          const reopenButton = document.createElement("button");
+          reopenButton.type = "button";
+          reopenButton.className = "request-reopen-btn";
+          reopenButton.dataset.action = "reopen";
+          reopenButton.dataset.id = request.id;
+          reopenButton.textContent = "Reopen request";
+          actions.append(reopenButton);
+        }
+        card.append(main, actions);
+        return card;
+      }
+
+      function renderRequests() {
+        let appointments;
+        let settings;
+        try {
+          appointments = booking.readAppointments();
+          settings = booking.readSettings();
+        } catch (error) {
+          console.error("Could not read online requests:", error);
+          showFeedback("Online requests could not be loaded in this browser.", true);
+          return;
+        }
+        const requests = appointments.filter((item) => item.requested);
+        const pending = requests.filter((item) => (item.requestStatus || "pending") === "pending");
+        const resolved = requests.filter((item) => ["confirmed", "declined"].includes(item.requestStatus));
+        document.querySelector("#pending-request-total").textContent = String(pending.length);
+        document.querySelector("#resolved-request-total").textContent = String(resolved.length);
+        const selected = new Map([...requestList.querySelectorAll("[data-request-dentist]")]
+          .map((select) => [select.dataset.requestDentist, select.value]));
+        requestList.replaceChildren();
+        const visible = activeView === "pending" ? pending : resolved;
+        if (!visible.length) {
+          const empty = document.createElement("p");
+          empty.className = "requests-empty";
+          empty.textContent = activeView === "pending" ? "No pending online requests." : "No resolved requests yet.";
+          requestList.append(empty);
+          return;
+        }
+        visible.sort((a, b) => (b.submittedAt || "").localeCompare(a.submittedAt || ""));
+        visible.forEach((request) => requestList.append(renderRequest(request, appointments, settings, selected.get(request.id))));
+      }
+
+      document.querySelectorAll("[data-request-view]").forEach((button) => {
+        button.addEventListener("click", () => {
+          activeView = button.dataset.requestView;
+          showFeedback("");
+          document.querySelectorAll("[data-request-view]").forEach((tab) => {
+            const selected = tab === button;
+            tab.classList.toggle("is-selected", selected);
+            tab.setAttribute("aria-pressed", String(selected));
+          });
+          renderRequests();
+        });
+      });
+
+      requestList.addEventListener("click", async (event) => {
+        const button = event.target.closest("button[data-action]");
+        if (!button || saving) return;
+        const dentistId = button.closest("article").querySelector("select")?.value;
+        const newStatus = button.dataset.action === "confirm" ? "confirmed"
+          : button.dataset.action === "decline" ? "declined" : "pending";
+        let issue = "";
+        let request;
+        let oldStatus;
+        let assignedDentist = "";
+        saving = true;
+        try {
+          await booking.updateAppointments((appointments, settings) => {
+            request = appointments.find((item) => item.id === button.dataset.id && item.requested);
+            oldStatus = request?.requestStatus || "pending";
+            if (!request || (oldStatus === "pending") === (newStatus === "pending")) {
+              issue = "This request has changed. Review its current status before trying again.";
+            } else if (newStatus === "confirmed") {
+              const slot = booking.availability(appointments, settings, request.date, request.time, request.id);
+              issue = !booking.formatDate(request.date) || !booking.formatTime(request.time) ? "Set a date and time before confirming."
+                : !dentistId ? "Choose a dentist before confirming." : booking.bookingIssue(slot, dentistId);
+            }
+            if (issue) throw new Error(issue);
+            request.requestStatus = newStatus;
+            request.requestStatusUpdatedAt = new Date().toISOString();
+            if (newStatus === "confirmed") {
+              request.dentistId = dentistId;
+              assignedDentist = booking.dentistName(settings, dentistId);
+            } else {
+              delete request.dentistId;
+            }
+            return appointments;
+          });
+          const action = newStatus === "confirmed" ? "Online appointment request confirmed"
+            : newStatus === "declined" ? "Online appointment request declined" : "Online appointment request reopened";
+          window.clinicHistory?.record({
+            eventType: "appointment",
+            action,
+            patientName: request.name || "Customer",
+            contact: request.contact || "",
+            details: `${request.reason || "Appointment request"} · Preferred ${request.date || "date not provided"}${request.time ? ` at ${request.time}` : ""} · ${oldStatus} → ${newStatus}${assignedDentist ? ` · ${assignedDentist}` : ""}`,
+            appointmentId: request.id,
+            appointmentDate: request.date || "",
+          });
+          showFeedback(newStatus === "confirmed" ? `${request.name} was confirmed with ${assignedDentist}.` : `${action}.`);
+        } catch (error) {
+          if (!issue) console.error("Could not update online request:", error);
+          showFeedback(issue || "The request could not be updated in this browser.", true);
+        } finally {
+          saving = false;
+          if (requestList.isConnected) renderRequests();
+        }
+      });
+
+      window.addEventListener("storage", (event) => {
+        if (requestList.isConnected && [booking.appointmentKey, booking.settingsKey].includes(event.key)) renderRequests();
+      });
+      renderRequests();
+    </script>
+  </body>
+</html>

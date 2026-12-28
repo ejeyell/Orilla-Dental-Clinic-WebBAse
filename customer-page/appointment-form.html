@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Appointment Request Form | Orilla Dental Clinic</title>
+    <link rel="stylesheet" href="customer.css" />
+    <link rel="stylesheet" href="../styles/booking.css" />
+    <script src="../scripts/booking.js"></script>
+  </head>
+  <body class="request-form-page">
+    <form class="request-form" id="appointment-request-form">
+      <label for="patient-name">Full name</label>
+      <input id="patient-name" name="name" type="text" autocomplete="name" maxlength="100" required />
+
+      <label for="patient-contact">Phone number</label>
+      <input id="patient-contact" name="contact" type="tel" autocomplete="tel" maxlength="30" required />
+
+      <label for="visit-reason">Reason for visit</label>
+      <input id="visit-reason" name="reason" type="text" maxlength="100" placeholder="e.g. Check up, cleaning, toothache" required />
+
+      <div class="customer-booking-calendar">
+        <h2>Choose an appointment date</h2>
+        <div class="booking-calendar" id="request-calendar"></div>
+      </div>
+
+      <div class="request-form-row">
+        <div>
+          <label for="requested-date">Preferred date</label>
+          <input id="requested-date" name="date" type="date" required />
+        </div>
+        <div>
+          <label for="requested-time">Preferred time</label>
+          <input id="requested-time" name="time" type="time" required />
+        </div>
+      </div>
+      <p class="booking-availability" id="request-availability" role="status" hidden></p>
+
+      <p class="request-form-note">Your appointment is a request until our clinic team confirms the date and time.</p>
+      <p class="request-form-message" id="request-message" role="status" aria-live="polite" hidden></p>
+      <button class="request-submit" type="submit">Send appointment request</button>
+    </form>
+
+    <script>
+      const booking = window.clinicBooking;
+      const requestForm = document.querySelector("#appointment-request-form");
+      const requestMessage = document.querySelector("#request-message");
+      const requestedDate = document.querySelector("#requested-date");
+      const requestedTime = document.querySelector("#requested-time");
+      const availabilityMessage = document.querySelector("#request-availability");
+      const submitButton = requestForm.querySelector("[type=submit]");
+      const today = booking.dateKey();
+      let appointments = [];
+      let settings;
+      let calendar;
+      requestedDate.min = today;
+
+      function refreshAvailability(followSelection = false) {
+        availabilityMessage.hidden = !requestedDate.value;
+        try {
+          appointments = booking.readAppointments();
+          settings = booking.readSettings();
+          calendar?.(requestedDate.value, followSelection);
+          const slot = booking.availability(appointments, settings, requestedDate.value, requestedTime.value);
+          const issue = requestedDate.value ? booking.bookingIssue(slot) : "";
+          requestedDate.setCustomValidity(issue && !slot.remaining ? issue : "");
+          requestedTime.setCustomValidity(issue && slot.remaining ? issue : "");
+          availabilityMessage.classList.toggle("is-full", Boolean(issue));
+          availabilityMessage.textContent = issue || (requestedTime.value
+            ? "This time is available to request."
+            : `${slot.remaining} ${slot.remaining === 1 ? "opening" : "openings"} on this date.`);
+        } catch (error) {
+          console.error("Could not check appointment availability:", error);
+          availabilityMessage.hidden = false;
+          availabilityMessage.classList.add("is-full");
+          availabilityMessage.textContent = "Availability could not be loaded. Please contact the clinic directly.";
+          requestedTime.setCustomValidity(availabilityMessage.textContent);
+        }
+      }
+
+      function showMessage(text, isError) {
+        requestMessage.textContent = text;
+        requestMessage.hidden = false;
+        requestMessage.classList.toggle("is-error", isError);
+        requestMessage.classList.toggle("is-success", !isError);
+      }
+
+      refreshAvailability();
+      if (settings) {
+        calendar = booking.mountCalendar(document.querySelector("#request-calendar"), {
+          selectedDate: requestedDate.value,
+          minDate: today,
+          getDay: (date) => booking.availability(appointments, settings, date),
+          onSelect: (date) => {
+            requestedDate.value = date;
+            refreshAvailability();
+          },
+        });
+      }
+      requestedDate.addEventListener("change", () => refreshAvailability(true));
+      requestedTime.addEventListener("input", () => refreshAvailability());
+      window.addEventListener("storage", (event) => {
+        if (event.key === booking.appointmentKey || event.key === booking.settingsKey) refreshAvailability();
+        if (event.key === "orilla-dental-theme") applyTheme();
+      });
+
+      function applyTheme() {
+        try { document.documentElement.dataset.theme = localStorage.getItem("orilla-dental-theme") || "light"; }
+        catch (error) { /* Keep the default theme. */ }
+      }
+      applyTheme();
+
+      if (window.parent !== window && window.ResizeObserver) {
+        const parentOrigin = location.protocol === "file:" ? "*" : location.origin;
+        new ResizeObserver(() => {
+          window.parent.postMessage({ type: "orilla-appointment-form-height", height: requestForm.offsetHeight }, parentOrigin);
+        }).observe(requestForm);
+      }
+
+      requestForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const fields = new FormData(requestForm);
+        const request = {
+          id: globalThis.crypto?.randomUUID?.() || `request-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          name: String(fields.get("name")).trim(),
+          contact: String(fields.get("contact")).trim(),
+          reason: String(fields.get("reason")).trim(),
+          date: String(fields.get("date")),
+          time: String(fields.get("time")),
+          done: false,
+          notHere: false,
+          requested: true,
+          requestStatus: "pending",
+          submittedAt: new Date().toISOString()
+        };
+
+        if (!request.name || !request.contact || !request.reason) {
+          showMessage("Enter your name, phone number, and reason for the visit.", true);
+          return;
+        }
+
+        submitButton.disabled = true;
+        let issue = "";
+        try {
+          await booking.updateAppointments((saved, currentSettings) => {
+            issue = booking.bookingIssue(booking.availability(saved, currentSettings, request.date, request.time));
+            if (issue) throw new Error(issue);
+            return [...saved, request];
+          });
+          showMessage("Request received. The clinic will assign a dentist and confirm your schedule. You can check for updates on the booking page.", false);
+          requestForm.reset();
+        } catch (error) {
+          if (!issue) console.error("Could not save the appointment request:", error);
+          showMessage(issue || "We could not save your request in this browser. Please contact the clinic directly.", true);
+        } finally {
+          submitButton.disabled = false;
+          refreshAvailability();
+        }
+      });
+    </script>
+  </body>
+</html>
