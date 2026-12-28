@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Orilla Dental Clinic Dashboard</title>
     <script src="../scripts/theme.js"></script>
+    <script src="../scripts/dialogs.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
@@ -62,7 +63,7 @@
             <div><h1 id="schedule-page-title">Today's appointments</h1><p id="schedule-date-title"></p></div>
             <div class="workspace-header-actions">
               <a class="secondary-btn" href="controls.html" data-admin-route>Waiting room</a>
-              <button class="primary-btn" id="add-appointment" type="button">Add appointment</button>
+              <button class="primary-btn dialog-trigger" id="add-appointment" type="button">Add appointment</button>
             </div>
           </header>
 
@@ -130,7 +131,7 @@
       </div>
     </div>
     <dialog class="appointment-dialog" id="appointment-dialog" aria-labelledby="dialog-title">
-      <form id="appointment-form">
+      <form id="appointment-form" class="dialog-form-grid">
         <div class="dialog-heading">
           <h2 id="dialog-title">Add appointment</h2>
           <button class="dialog-close" type="button" aria-label="Close dialog">×</button>
@@ -143,7 +144,7 @@
           Contact number
           <input name="contact" type="tel" required maxlength="30" autocomplete="tel" />
         </label>
-        <label>
+        <label class="dialog-wide">
           Reason for visit
           <input name="reason" type="text" required maxlength="100" />
         </label>
@@ -161,12 +162,10 @@
         </label>
         <p class="booking-availability" id="appointment-availability" role="status" hidden></p>
         <p class="booking-feedback is-error" id="appointment-form-message" role="status" hidden></p>
-        <button class="edit-presence-btn" id="toggle-not-here" type="button" aria-pressed="false">
-          Mark as not here
-        </button>
-        <button class="remove-appointment-btn" id="remove-appointment" type="button">
-          Remove from list
-        </button>
+        <div class="dialog-tools">
+          <button class="edit-presence-btn" id="toggle-not-here" type="button" aria-pressed="false">Mark as not here</button>
+          <button class="remove-appointment-btn" id="remove-appointment" type="button">Remove from list</button>
+        </div>
         <div class="dialog-actions">
           <button class="cancel-btn" type="button">Cancel</button>
           <button class="primary-btn" type="submit">Save appointment</button>
@@ -222,7 +221,7 @@
         }
       }
 
-      async function updateAppointments(change, showError = (message) => alert(message)) {
+      async function updateAppointments(change, showError = (message) => window.clinicDialogs.notice(message)) {
         try {
           appointments = await booking.updateAppointments((items, currentSettings) => {
             settings = currentSettings;
@@ -306,7 +305,7 @@
 
           const actionCell = document.createElement("td");
           actionCell.className = "workspace-actions";
-          const editButton = createButton("Edit", "table-button", `Edit ${appointment.name}`);
+          const editButton = createButton("Edit", "table-button dialog-trigger", `Edit ${appointment.name}`);
           editButton.dataset.action = "edit";
           actionCell.append(editButton);
           const statusButton = createButton(
@@ -489,7 +488,12 @@
       document.querySelector("#remove-appointment").addEventListener("click", async () => {
         if (!editingId) return;
         const appointment = appointments.find((item) => item.id === editingId);
-        if (!appointment || !confirm(`Remove ${appointment.name} from the appointment list?`)) return;
+        if (!appointment || !await window.clinicDialogs.confirm({
+          title: "Remove appointment?",
+          message: `Remove ${appointment.name} from the appointment list?`,
+          accept: "Remove appointment",
+          danger: true,
+        })) return;
         const saved = await updateAppointments((items) => items.filter((item) => item.id !== appointment.id));
         if (!saved) return;
         window.clinicHistory.record({

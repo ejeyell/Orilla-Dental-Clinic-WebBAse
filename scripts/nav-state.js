@@ -147,7 +147,7 @@
       currentMain.dispatchEvent(new Event("clinic:page-leave"));
       currentMain.replaceWith(pageMain);
 
-      document.querySelectorAll("body > dialog").forEach((dialog) => dialog.remove());
+      document.querySelectorAll("body > dialog:not([data-shared-dialog])").forEach((dialog) => dialog.remove());
       parsedPage.querySelectorAll("body > dialog").forEach((dialog) => {
         document.body.appendChild(document.importNode(dialog, true));
       });

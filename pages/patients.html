@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Patient Records | Orilla Dental Clinic</title>
     <script src="../scripts/theme.js"></script>
+    <script src="../scripts/dialogs.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
@@ -54,17 +55,20 @@
         <main class="main-panel clinic-workspace patients-main">
           <header class="workspace-header">
             <div><h1>Patient Records</h1><p>Find profiles, visits, installments, and attachments saved in this browser.</p></div>
-            <button class="primary-btn" id="new-patient" type="button">New patient</button>
+            <button class="primary-btn dialog-trigger" id="new-patient" type="button">New patient</button>
           </header>
           <p class="booking-feedback" id="patients-message" role="status" hidden></p>
           <div class="patient-workspace">
-            <section class="workspace-panel patient-directory" aria-labelledby="patient-directory-heading">
-              <div class="workspace-card-heading">
-                <h2 id="patient-directory-heading">Patient directory</h2>
-                <label class="workspace-field">Search patients <input id="patient-search" type="search" placeholder="Name, phone, or patient ID" autocomplete="off" /></label>
-              </div>
-              <div class="patient-directory-list" id="patient-directory-list"></div>
-            </section>
+            <div class="patient-sidebar">
+              <section class="workspace-panel patient-directory" aria-labelledby="patient-directory-heading">
+                <div class="workspace-card-heading">
+                  <h2 id="patient-directory-heading">Patient directory</h2>
+                  <label class="workspace-field">Search patients <input id="patient-search" type="search" placeholder="Name, phone, or patient ID" autocomplete="off" /></label>
+                </div>
+                <div class="patient-directory-list" id="patient-directory-list"></div>
+              </section>
+              <section class="workspace-panel patient-section patient-snapshot" id="patient-snapshot" aria-label="Chart summary" hidden></section>
+            </div>
             <div id="patient-detail" class="patient-detail"><p class="workspace-panel workspace-empty">Select a patient to view their records.</p></div>
           </div>
         </main>
@@ -72,32 +76,62 @@
     </div>
 
     <dialog class="appointment-dialog patient-dialog" id="patient-profile-dialog" aria-labelledby="patient-profile-heading">
-      <form id="patient-profile-form" method="post">
+      <form id="patient-profile-form" class="dialog-form-grid" method="post">
         <div class="dialog-heading"><h2 id="patient-profile-heading">New patient</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close patient form">×</button></div>
         <label>Full name <input name="name" required maxlength="100" autocomplete="name" /></label>
         <label>Phone number <input name="contact" type="tel" maxlength="30" autocomplete="tel" /></label>
         <label>Email <input name="email" type="email" maxlength="150" autocomplete="email" /></label>
         <label>Date of birth <input name="birthDate" type="date" autocomplete="bday" /></label>
-        <label>Profile notes <textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+        <label class="dialog-wide">Profile notes <textarea name="notes" rows="3" maxlength="4000"></textarea></label>
         <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
         <div class="dialog-actions"><button class="cancel-btn" type="button" data-close-dialog>Cancel</button><button class="primary-btn" type="submit">Save profile</button></div>
       </form>
     </dialog>
 
     <dialog class="appointment-dialog patient-dialog" id="patient-entry-dialog" aria-labelledby="patient-entry-heading">
-      <form id="patient-entry-form" method="post">
+      <form id="patient-entry-form" class="dialog-form-grid" method="post">
         <div class="dialog-heading"><h2 id="patient-entry-heading">Add a record</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close record form">×</button></div>
-        <label>Record type <select name="kind" class="booking-select"><option value="visit">Completed visit</option><option value="xray">X-ray</option><option value="note">Note</option><option value="document">Document</option></select></label>
-        <label>Title or service <input name="title" required maxlength="140" /></label>
+        <label>Record type <select name="kind" class="booking-select"><option value="visit">Completed visit</option><option value="note">General note</option><option value="document">Document</option></select></label>
+        <label>Title or service <input name="title" maxlength="140" /></label>
         <label>Date <input name="date" type="date" required /></label>
         <label>Dentist or clinician <input name="clinician" maxlength="100" /></label>
-        <label>Record notes <textarea name="notes" rows="3" maxlength="5000"></textarea></label>
-        <label>Attachment
-          <input name="file" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" />
-          <small>JPG, PNG, WebP, or PDF. Up to 25 MB.</small>
+        <label class="dialog-wide">Record notes <textarea name="notes" rows="3" maxlength="5000"></textarea></label>
+        <label class="dialog-wide patient-file-picker">Attach files
+          <input name="file" type="file" multiple aria-describedby="patient-file-help" />
+          <small id="patient-file-help">Select JPG, PNG, WebP, PDF, DOCX, or TXT files up to 25 MB each.</small>
         </label>
+        <div class="patient-file-selection" id="patient-file-selection" hidden>
+          <div class="workspace-heading-row"><strong id="patient-file-count" role="status"></strong><button class="table-button" id="clear-patient-files" type="button">Clear files</button></div>
+          <ul id="patient-file-names"></ul>
+        </div>
         <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
         <div class="dialog-actions"><button class="cancel-btn" type="button" data-close-dialog>Cancel</button><button class="primary-btn" type="submit">Save record</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="appointment-dialog patient-dialog" id="procedure-note-dialog" aria-labelledby="procedure-note-heading">
+      <form id="procedure-note-form" class="dialog-form-grid" method="post">
+        <div class="dialog-heading">
+          <h2 id="procedure-note-heading">Add procedure note</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close procedure note">×</button>
+        </div>
+        <label class="dialog-wide">Procedure <input name="title" required maxlength="140" /></label>
+        <label>Procedure date <input name="date" type="date" required /></label>
+        <label>Assigned clinician <input name="clinician" maxlength="100" /></label>
+        <label class="dialog-wide">Instructions for the doctor
+          <textarea name="notes" rows="5" maxlength="5000" required aria-describedby="procedure-note-help"></textarea>
+          <small id="procedure-note-help">Record the steps, preparations, or reminders the care team should follow.</small>
+        </label>
+        <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
+        <div class="dialog-actions"><button class="cancel-btn" type="button" data-close-dialog>Cancel</button><button class="primary-btn" type="submit">Save procedure note</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="appointment-dialog patient-image-dialog" id="patient-image-dialog" aria-labelledby="patient-image-heading">
+      <form method="dialog">
+        <div class="dialog-heading"><h2 id="patient-image-heading">Image preview</h2><button class="dialog-close" type="submit" aria-label="Close image preview">×</button></div>
+        <img id="patient-preview-image" alt="" />
+        <div class="dialog-actions"><button class="cancel-btn" type="submit">Close preview</button><a class="primary-btn" id="patient-preview-download" download>Download image</a></div>
       </form>
     </dialog>
 

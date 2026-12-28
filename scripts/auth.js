@@ -37,8 +37,8 @@ if (!isLoginPage && !canAccessAdmin) window.location.replace("login.html");
 window.addEventListener("DOMContentLoaded", () => {
   updatePendingRequestBadges();
   document.querySelectorAll("[data-logout]").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (!window.confirm("Are you sure you want to log out?")) return;
+    button.addEventListener("click", async () => {
+      if (!await window.clinicDialogs.confirm({ title: "Log out?", message: "You’ll need to sign in again to open the staff pages.", accept: "Log out" })) return;
       sessionStorage.removeItem(adminSessionKey);
       window.location.replace("login.html");
     });

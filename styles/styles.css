@@ -558,11 +558,14 @@ button {
 }
 
 .appointment-dialog {
-  width: min(440px, calc(100vw - 32px));
-  border: 0;
-  border-radius: 12px;
-  padding: 24px;
-  color: var(--text);
+  width: min(700px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  border: 1px solid var(--booking-border);
+  border-radius: 14px;
+  padding: clamp(14px, 3vw, 26px);
+  background: var(--booking-surface);
+  color: var(--booking-text);
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.24);
 }
 
@@ -817,10 +820,20 @@ button {
 }
 
 .appointment-dialog form {
+  min-width: 0;
   gap: 16px;
 }
 
+.appointment-dialog .dialog-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+}
+
+.dialog-form-grid > :not(label), .dialog-form-grid > .dialog-wide { grid-column: 1 / -1; }
+
 .appointment-dialog form > label {
+  min-width: 0;
   gap: 6px;
   font-size: 0.9rem;
   font-weight: 600;
@@ -873,6 +886,9 @@ button {
 }
 
 .appointment-dialog input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
   border: 1px solid #c7ccd3;
   border-radius: 7px;
   padding: 10px 11px;
@@ -884,11 +900,11 @@ button {
   border-color: var(--blue);
 }
 
-.dialog-heading,
-.dialog-actions {
+.dialog-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
 .dialog-heading h2 {
@@ -897,35 +913,51 @@ button {
 }
 
 .dialog-close {
-  border: 0;
-  background: transparent;
-  color: #666;
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--booking-border);
+  border-radius: 8px;
+  background: var(--booking-muted-surface);
+  color: var(--booking-text);
   font-size: 1.6rem;
   line-height: 1;
   cursor: pointer;
 }
 
-.dialog-actions {
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
+.dialog-actions, .dialog-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 9px;
 }
 
-.dialog-actions .cancel-btn {
+.dialog-actions { padding-top: 12px; border-top: 1px solid var(--booking-border); }
+.dialog-actions > :is(button, a), .dialog-tools > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
   margin: 0;
-  padding: 10px 14px;
+  padding: 9px 12px;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
 }
-
-.loan-dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 10px; }
-.loan-dialog-actions.has-delete { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.loan-dialog-actions > button { width: 100%; min-width: 0; min-height: 42px; margin: 0; padding: 9px 8px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; line-height: 1.2; }
-.loan-dialog-actions > button[hidden] { display: none; }
+.appointment-dialog [hidden] { display: none !important; }
+.appointment-dialog :is(button, a, select, input, textarea):focus-visible {
+  outline: 2px solid var(--booking-accent);
+  outline-offset: 2px;
+}
 .dialog-actions .loan-delete-dialog-btn { border-color: #c53c4f; color: #b52f42; }
 .dialog-actions .loan-delete-dialog-btn:hover { background: #fff0f2; }
 
-.dialog-actions .primary-btn {
-  padding: 10px 14px;
-}
+.dialog-description { margin: 0; color: var(--booking-muted); font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
+.appointment-dialog .dialog-danger { background: #a1273c; box-shadow: 0 3px 0 #771b2b; }
 
 .all-appointments-main {
   gap: 16px;
@@ -2571,9 +2603,7 @@ html[data-theme="dark"] .login-form input { border-color: #475569; background: #
 .day-schedule-main .action-cell button { margin-bottom: 3px; }
 .appointment-schedule-cell strong, .appointment-schedule-cell span { display: block; line-height: 1.4; }
 .appointment-schedule-cell span { color: var(--booking-muted); font-size: .84em; }
-.appointment-dialog { max-height: calc(100dvh - 32px); }
-.appointment-dialog .dialog-actions { flex-wrap: wrap; }
-.appointment-dialog .booking-select { font-size: 1rem; }
+.appointment-dialog .booking-select { min-height: 44px; font-size: 1rem; }
 
 .online-request-card { flex-wrap: wrap; align-items: start; }
 .online-request-main { flex: 1 1 330px; }

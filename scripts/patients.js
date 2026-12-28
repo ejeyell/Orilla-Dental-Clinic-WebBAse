@@ -1,6 +1,9 @@
 (() => {
   const installmentKey = "orilla-dental-loan-customers-v1";
-  const recordTypes = { visit: "Completed visit", xray: "X-ray", note: "Note", document: "Document" };
+  const changeKey = "orilla-dental-patient-charts-changed";
+  const recordTypes = { visit: "Completed visit", xray: "Image attachment", note: "General note", document: "Document", procedure: "Procedure note" };
+  const entryTypes = ["visit", "note", "document"];
+  const allFileFormats = "image/png,image/jpeg,image/webp,application/pdf,.docx,.txt";
   let connection;
 
   function openDatabase() {
@@ -70,7 +73,7 @@
     const entries = profiles.map((profile) => ({ ...profile, key: `patient:${profile.id}`, sources: [] }));
     const savedLinks = new Map(entries.flatMap((entry) => entry.links.map((link) => [link, entry])));
     const draftPatients = new Map();
-    const byReference = new Map(entries.map((entry) => [entry.key, entry]));
+    const byReference = new Map([...savedLinks, ...entries.map((entry) => [entry.key, entry])]);
     for (const source of collectSources()) {
       const draftKey = source.identity || source.key;
       let entry = savedLinks.get(source.key) || savedLinks.get(source.identity) || draftPatients.get(draftKey);
@@ -100,9 +103,43 @@
     return item;
   }
 
+  function filesFor(record) {
+    if (Array.isArray(record.attachments)) return record.attachments;
+    return record.attachment ? [{ ...record.attachment, id: "original-file" }] : [];
+  }
+
+  function notifyChange() {
+    try { localStorage.setItem(changeKey, createId("CHANGE")); }
+    catch (error) { /* The record is already in IndexedDB. */ }
+  }
+
+  async function readActivity() {
+    const [profiles, records] = await Promise.all([
+      transaction("profiles", "readonly", (store) => store.getAll()),
+      transaction("records", "readonly", (store) => store.getAll()),
+    ]);
+    const patients = new Map(profiles.map((profile) => [profile.id, profile]));
+    return records.map((record) => {
+      const patient = patients.get(record.patientId);
+      const files = filesFor(record);
+      return {
+        eventType: "record",
+        action: record.title,
+        category: recordTypes[record.kind] || "Chart entry",
+        patientName: patient?.name || "Patient record",
+        contact: patient?.contact || "",
+        patientId: record.patientId,
+        recordId: record.id,
+        details: [record.clinician, record.notes, ...files.map((file) => file.name)].filter(Boolean).join(" · "),
+        occurredAt: record.date,
+        status: files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} attached` : "Recorded",
+      };
+    });
+  }
+
   async function acceptAttachment(file) {
-    if (!file || !file.size) return null;
-    if (file.size > 25 * 1024 ** 2) throw new Error("Choose a file no larger than 25 MB.");
+    if (!file.size) throw new Error(`“${file.name}” is empty.`);
+    if (file.size > 25 * 1024 ** 2) throw new Error(`“${file.name}” exceeds the 25 MB limit.`);
     const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
     const startsWith = (signature) => signature.every((byte, index) => bytes[index] === byte);
     const text = String.fromCharCode(...bytes);
@@ -111,8 +148,11 @@
     else if (startsWith([255, 216, 255])) type = "image/jpeg";
     else if (text.startsWith("RIFF") && text.slice(8, 12) === "WEBP") type = "image/webp";
     else if (text.startsWith("%PDF-")) type = "application/pdf";
-    if (!type) throw new Error("Choose a valid JPG, PNG, WebP, or PDF file.");
-    return { name: file.name, type, blob: file.slice(0, file.size, type) };
+    else if (/\.docx$/i.test(file.name) && startsWith([80, 75, 3, 4])) {
+      type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    } else if (/\.txt$/i.test(file.name) && !bytes.includes(0)) type = "text/plain";
+    if (!type) throw new Error(`“${file.name}” is not a supported file type.`);
+    return { id: createId("FILE"), name: file.name, type, blob: file.slice(0, file.size, type) };
   }
 
   function mount() {
@@ -122,18 +162,30 @@
     const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "PHP" });
     const search = root.querySelector("#patient-search");
     const directory = root.querySelector("#patient-directory-list");
+    const snapshot = root.querySelector("#patient-snapshot");
     const detail = root.querySelector("#patient-detail");
     const message = root.querySelector("#patients-message");
     const profileForm = document.querySelector("#patient-profile-form");
     const entryForm = document.querySelector("#patient-entry-form");
+    const procedureForm = document.querySelector("#procedure-note-form");
+    const imageDialog = document.querySelector("#patient-image-dialog");
+    const imagePreview = imageDialog.querySelector("img");
+    const downloadPreview = imageDialog.querySelector("[download]");
+    const fileInput = entryForm.elements.file;
+    const fileSelection = entryForm.querySelector("#patient-file-selection");
+    const fileNames = entryForm.querySelector("#patient-file-names");
     const newPatient = root.querySelector("#new-patient");
     const urls = [];
     let entries = [];
     let selected = null;
     let editingProfile = null;
     let recordPatient = null;
+    let procedurePatient = null;
+    let editingProcedure = null;
     let detailVersion = 0;
     let refreshVersion = 0;
+    let autoTitle = "";
+    let openedRecord = new URLSearchParams(location.search).get("record");
 
     const formatDate = (date) => booking.formatDate(date, { dateStyle: "medium" }) || "Date not recorded";
 
@@ -144,14 +196,20 @@
     }
 
     function clearPreviews() {
+      if (imageDialog.open) imageDialog.close();
       urls.splice(0).forEach((url) => URL.revokeObjectURL(url));
     }
     root.addEventListener("clinic:page-leave", clearPreviews, { once: true });
+    imageDialog.addEventListener("close", () => {
+      imagePreview.removeAttribute("src");
+      downloadPreview.removeAttribute("href");
+    });
 
     function updateReference(entry) {
       const [kind, ...id] = entry.key.split(":");
       const url = new URL(location.href);
-      for (const key of ["patient", "appointment", "installment"]) url.searchParams.delete(key);
+      for (const key of ["patient", "appointment", "installment", "record"]) url.searchParams.delete(key);
+      openedRecord = null;
       url.searchParams.set(kind, id.join(":"));
       history.replaceState(history.state, "", url);
     }
@@ -201,43 +259,192 @@
       profileForm.elements.name.focus();
     }
 
-    function openRecordForm(entry) {
-      recordPatient = entry;
-      entryForm.reset();
-      entryForm.elements.date.value = booking.dateKey();
-      announce("", false, entryForm.querySelector("[data-dialog-message]"));
-      entryForm.closest("dialog").showModal();
-      entryForm.elements.kind.focus();
+    function updateFilePicker() {
+      const kind = entryForm.elements.kind.value;
+      const files = [...fileInput.files];
+      fileInput.required = kind === "document";
+      fileSelection.hidden = !files.length;
+      fileSelection.querySelector("#patient-file-count").textContent = `${files.length} ${files.length === 1 ? "file" : "files"} selected`;
+      fileNames.replaceChildren(...files.map((file) => element("li", file.name)));
+      const title = entryForm.elements.title;
+      if (!title.value || title.value === autoTitle) {
+        autoTitle = files[0]?.name.replace(/\.[^.]+$/, "").slice(0, title.maxLength) || "";
+        title.value = autoTitle;
+      }
     }
 
-    function manualRecord(record) {
-      const row = historyRow(record.title, [formatDate(record.date), record.clinician].filter(Boolean).join(" · "), recordTypes[record.kind]);
-      if (record.notes) row.append(element("p", record.notes, "patient-note"));
-      if (record.attachment) {
-        const url = URL.createObjectURL(record.attachment.blob);
-        urls.push(url);
-        const link = element("a", record.attachment.name, "workspace-link");
-        link.href = url;
-        if (record.attachment.type.startsWith("image/")) {
-          const image = element("img", "", "patient-image");
-          image.src = url;
-          image.alt = record.title;
-          image.loading = "lazy";
-          link.target = "_blank";
-          link.rel = "noopener";
-          link.append(image);
-        } else link.download = record.attachment.name;
-        row.append(link);
+    function openRecordForm(entry, kind = "visit") {
+      if (!entry.id) return;
+      recordPatient = entry;
+      entryForm.reset();
+      autoTitle = "";
+      entryForm.elements.kind.value = kind;
+      entryForm.elements.date.value = booking.dateKey();
+      entryForm.querySelector("h2").textContent = kind === "document" ? "Upload documents" : "Add a record";
+      updateFilePicker();
+      announce("", false, entryForm.querySelector("[data-dialog-message]"));
+      entryForm.closest("dialog").showModal();
+      if (kind === "document") fileInput.focus();
+      else entryForm.elements.kind.focus();
+    }
+
+    function openProcedureForm(entry, record = null) {
+      if (!entry.id) return;
+      procedurePatient = entry.id;
+      editingProcedure = record;
+      procedureForm.reset();
+      procedureForm.querySelector("h2").textContent = record ? "Edit procedure note" : "Add procedure note";
+      for (const field of ["title", "clinician", "notes"]) procedureForm.elements[field].value = record?.[field] || "";
+      procedureForm.elements.date.value = record?.date || booking.dateKey();
+      announce("", false, procedureForm.querySelector("[data-dialog-message]"));
+      procedureForm.closest("dialog").showModal();
+      procedureForm.elements.title.focus();
+    }
+
+    async function removeFile(record, file) {
+      const approved = await window.clinicDialogs.confirm({
+        title: "Remove file?", message: `Remove “${file.name}” from this chart entry.`, accept: "Remove file", danger: true,
+      });
+      if (!approved) return;
+      try {
+        await transaction("records", "readwrite", (store) => {
+          const request = store.get(record.id);
+          request.onsuccess = () => {
+            if (!request.result) return;
+            const updated = { ...request.result, attachments: filesFor(request.result).filter((item) => item.id !== file.id) };
+            delete updated.attachment;
+            store.put(updated);
+          };
+          return request;
+        });
+        notifyChange();
+        announce("File removed from the chart.");
+        renderDetails();
+      } catch (error) { announce("The file could not be removed.", true); }
+    }
+
+    function fileCard(record, file) {
+      const card = element("li", "", "patient-file-card");
+      const url = URL.createObjectURL(file.blob);
+      urls.push(url);
+      const image = file.type.startsWith("image/");
+      card.append(element("strong", file.name));
+      if (image) {
+        const thumbnail = element("img", "", "patient-image");
+        thumbnail.src = url;
+        thumbnail.alt = "";
+        thumbnail.loading = "lazy";
+        const preview = button("", "patient-file-preview", () => {
+          imageDialog.querySelector("h2").textContent = file.name;
+          imagePreview.src = url;
+          imagePreview.alt = record.title;
+          downloadPreview.href = url;
+          downloadPreview.download = file.name;
+          imageDialog.showModal();
+        });
+        preview.setAttribute("aria-label", `Preview ${file.name}`);
+        preview.append(thumbnail, element("span", "Preview image"));
+        card.append(preview);
       }
-      row.append(button("Remove record", "table-button is-danger", async () => {
-        if (!window.confirm(`Remove “${record.title}” from this profile?`)) return;
+      const download = element("a", "Download", "table-button");
+      download.href = url;
+      download.download = file.name;
+      download.setAttribute("aria-label", `Download ${file.name}`);
+      const remove = button("Remove file", "table-button dialog-trigger is-danger", () => removeFile(record, file));
+      remove.setAttribute("aria-label", `Remove ${file.name}`);
+      const actions = element("div", "", "patient-file-actions");
+      actions.append(download, remove);
+      card.append(actions);
+      return card;
+    }
+
+    function manualRecord(record, showFiles = true, allowRemoveRecord = true) {
+      const row = historyRow(record.title, [formatDate(record.date), record.clinician].filter(Boolean).join(" · "), recordTypes[record.kind]);
+      row.dataset.recordId = record.id;
+      row.tabIndex = -1;
+      if (record.notes) row.append(element("p", record.notes, "patient-note"));
+      const files = filesFor(record);
+      if (files.length && showFiles) {
+        const list = element("ul", "", "patient-file-grid");
+        files.forEach((file) => list.append(fileCard(record, file)));
+        row.append(list);
+      } else if (files.length) {
+        row.append(button(`${files.length} attached ${files.length === 1 ? "file" : "files"}`, "table-button", () => {
+          const filesSection = detail.querySelector("#patient-files");
+          filesSection.scrollIntoView({ block: "start" });
+          const target = [...filesSection.querySelectorAll("[data-record-id]")].find((item) => item.dataset.recordId === record.id);
+          target?.focus({ preventScroll: true });
+        }));
+      }
+      if (allowRemoveRecord) row.append(removeRecordButton(record));
+      return row;
+    }
+
+    function removeRecordButton(record) {
+      const isProcedure = record.kind === "procedure";
+      return button(isProcedure ? "Remove note" : "Remove record", "table-button dialog-trigger is-danger", async () => {
+        if (!await window.clinicDialogs.confirm({
+          title: isProcedure ? "Remove procedure note?" : "Remove chart entry?",
+          message: isProcedure ? `Remove “${record.title}” from this chart.` : `Remove “${record.title}” and its attached files from this chart.`,
+          accept: isProcedure ? "Remove note" : "Remove record",
+          danger: true,
+        })) return;
         try {
           await transaction("records", "readwrite", (store) => store.delete(record.id));
-          announce("Record removed.");
+          notifyChange();
+          announce(isProcedure ? "Procedure note removed." : "Record removed.");
           renderDetails();
         } catch (error) { announce("The record could not be removed.", true); }
-      }));
-      return row;
+      });
+    }
+
+    function procedureSection(entry, records) {
+      const panel = element("section", "", "workspace-panel patient-section procedure-notes-section");
+      panel.setAttribute("aria-labelledby", "procedure-notes-title");
+      const header = element("div", "", "workspace-heading-row procedure-notes-header");
+      const title = element("h3", "Procedure notes");
+      title.id = "procedure-notes-title";
+      header.append(title, button("Add procedure note", "primary-btn dialog-trigger", () => openProcedureForm(entry)));
+      panel.append(header);
+      if (!records.length) {
+        panel.append(element("p", "Add the procedure and instructions the doctor should see before the visit.", "workspace-muted"));
+        return panel;
+      }
+
+      const list = element("ul", "", "procedure-note-list");
+      for (const record of records) {
+        const item = element("li", "", "procedure-note-card");
+        item.dataset.recordId = record.id;
+        item.tabIndex = -1;
+        const meta = [formatDate(record.date), record.clinician].filter(Boolean).join(" · ");
+        const actions = element("div", "", "procedure-note-actions");
+        const edit = button("Edit note", "table-button dialog-trigger", () => openProcedureForm(entry, record));
+        edit.setAttribute("aria-label", `Edit procedure note for ${record.title}`);
+        actions.append(edit, removeRecordButton(record));
+        item.append(element("h4", record.title), element("p", meta, "procedure-note-meta"),
+          element("p", record.notes, "procedure-instructions"), actions);
+        list.append(item);
+      }
+      panel.append(list);
+      return panel;
+    }
+
+    function renderSnapshot(visitRows, nextDate, balance, totalFiles) {
+      const title = element("h3", "Chart summary");
+      const fields = element("dl", "", "chart-summary-list");
+      const latest = visitRows.find((visit) => visit.completed)?.date;
+      for (const [label, value] of [
+        ["Last completed visit", latest ? formatDate(latest) : "No completed visits"],
+        ["Next appointment", nextDate ? formatDate(nextDate) : "None scheduled"],
+        ["Outstanding balance", currency.format(balance)],
+        ...(totalFiles == null ? [] : [["Files on this chart", String(totalFiles)]]),
+      ]) {
+        const row = element("div");
+        row.append(element("dt", label), element("dd", value));
+        fields.append(row);
+      }
+      snapshot.replaceChildren(title, fields);
+      snapshot.hidden = false;
     }
 
     async function renderDetails() {
@@ -245,6 +452,7 @@
       clearPreviews();
       const entry = selected;
       detail.replaceChildren();
+      snapshot.hidden = true;
       if (!entry) {
         detail.append(element("p", "Select a patient to view their records.", "workspace-panel workspace-empty"));
         return;
@@ -253,8 +461,9 @@
       const heading = element("div", "", "workspace-heading-row");
       const title = element("div");
       title.append(element("h2", entry.name), element("p", entry.id ? `Patient ID ${entry.id}` : "Create a profile to assign a patient ID and save records.", "workspace-muted"));
-      heading.append(title, button(entry.id ? "Edit profile" : "Create profile", "table-button", () => openProfileForm(entry)));
-      if (entry.id) heading.append(button("Add record", "primary-btn", () => openRecordForm(entry)));
+      heading.append(title, button(entry.id ? "Edit profile" : "Create profile",
+        entry.id ? "table-button dialog-trigger" : "primary-btn dialog-trigger", () => openProfileForm(entry)));
+      if (entry.id) heading.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)));
       profile.append(heading);
       const fields = element("dl", "", "patient-facts");
       for (const [label, value] of [["Phone", entry.contact], ["Email", entry.email], ["Date of birth", entry.birthDate ? formatDate(entry.birthDate) : ""]]) {
@@ -274,26 +483,41 @@
       }
       if (!root.isConnected || version !== detailVersion) return;
       const visits = section("Visits and appointments");
-      const attachments = section("X-rays, documents, and notes");
+      const attachments = section("Files and notes");
+      attachments.id = "patient-files";
+      attachments.classList.add("patient-files-section");
+      const uploadDocuments = button("Upload documents", "secondary-btn dialog-trigger patient-upload-button", () => openRecordForm(entry, "document"));
+      attachments.append(uploadDocuments);
+      visits.classList.add("patient-visits-section");
       const payments = section("Installments and payments");
+      payments.classList.add("patient-payments-section");
       const visitRows = [];
+      const procedures = [];
       const files = element("ul", "", "patient-history");
       const paymentList = element("ul", "", "patient-history");
       records.sort((a, b) => b.date.localeCompare(a.date)).forEach((record) => {
-        if (record.kind === "visit") visitRows.push({ date: record.date, row: manualRecord(record) });
-        else files.append(manualRecord(record));
+        if (record.kind === "procedure") procedures.push(record);
+        else if (record.kind === "visit") {
+          visitRows.push({ date: record.date, row: manualRecord(record, false), completed: true });
+          if (filesFor(record).length) files.append(manualRecord(record, true, false));
+        } else files.append(manualRecord(record));
       });
       const links = new Set([...entry.links, ...entry.sources.flatMap((source) => [source.key, source.identity]), identity(entry.name, entry.contact)].filter(Boolean));
+      const today = booking.dateKey();
       let settings;
+      let outstanding = 0;
+      let nextDate = "";
       try { settings = booking.readSettings(); } catch (error) { settings = { dentists: [] }; }
       for (const { item, kind } of [...entry.sources].sort((a, b) => String(b.item.date || "").localeCompare(String(a.item.date || "")))) {
         if (kind === "appointment") {
           const status = item.requested && item.requestStatus !== "confirmed" ? (item.requestStatus === "declined" ? "Declined" : "Pending")
             : item.done ? "Completed" : item.notHere ? "Not here" : "Scheduled";
           const info = [formatDate(item.date), booking.formatTime(item.time), item.dentistId ? booking.dentistName(settings, item.dentistId) : ""].filter(Boolean).join(" · ");
-          visitRows.push({ date: item.date || "", row: historyRow(item.reason || "Appointment", info, status) });
+          visitRows.push({ date: item.date || "", row: historyRow(item.reason || "Appointment", info, status), completed: item.done });
+          if (status === "Scheduled" && item.date >= today && (!nextDate || item.date < nextDate)) nextDate = item.date;
         } else if (Number.isFinite(Number(item.amount)) && Number.isFinite(Number(item.paid))) {
           const balance = Math.max(0, Number(item.amount) - Number(item.paid));
+          outstanding += balance;
           paymentList.append(historyRow(item.service || "Installment", `${formatDate(item.date)} · ${currency.format(Number(item.paid))} paid of ${currency.format(Number(item.amount))}`, balance > 0.005 ? `${currency.format(balance)} due` : "Paid in full"));
         }
       }
@@ -307,15 +531,33 @@
         if (log.action === "Appointment finished" && log.appointmentId && !liveAppointmentIds.has(log.appointmentId) && !recoveredVisits.has(log.appointmentId)) {
           recoveredVisits.add(log.appointmentId);
           const date = log.appointmentDate || log.occurredAt.slice(0, 10);
-          visitRows.push({ date, row: historyRow(log.details || "Appointment", formatDate(date), "Completed") });
+          visitRows.push({ date, row: historyRow(log.details || "Appointment", formatDate(date), "Completed"), completed: true });
         }
       }
       const timeline = element("ul", "", "patient-history");
       visitRows.sort((a, b) => b.date.localeCompare(a.date)).forEach(({ row }) => timeline.append(row));
       visits.append(timeline.childElementCount ? timeline : element("p", "No visits or appointments recorded.", "workspace-muted"));
-      attachments.append(files.childElementCount ? files : element("p", "No attachments or notes on file.", "workspace-muted"));
+      attachments.append(files.childElementCount ? files : element("p", "No files or general notes yet.", "workspace-muted"));
       payments.append(paymentList.childElementCount ? paymentList : element("p", "No installment activity recorded.", "workspace-muted"));
-      detail.append(visits, attachments, payments);
+      const fileCount = entry.id ? records.reduce((total, record) => total + filesFor(record).length, 0) : null;
+      renderSnapshot(visitRows, nextDate, outstanding, fileCount);
+      const chart = element("div", "", "patient-chart-grid");
+      if (entry.id) {
+        chart.classList.add("has-profile");
+        chart.append(procedureSection(entry, procedures));
+      }
+      chart.append(visits);
+      if (entry.id) chart.append(attachments);
+      chart.append(payments);
+      detail.append(chart);
+      if (openedRecord) {
+        const target = [...chart.querySelectorAll("[data-record-id]")].find((item) => item.dataset.recordId === openedRecord);
+        if (target) {
+          target.scrollIntoView({ block: "start" });
+          target.focus({ preventScroll: true });
+        }
+        openedRecord = null;
+      }
     }
 
     async function refresh() {
@@ -327,7 +569,8 @@
         const params = new URLSearchParams(location.search);
         const reference = ["patient", "appointment", "installment"].find((key) => params.has(key));
         entries = index.entries;
-        selected = reference ? index.byReference.get(`${reference}:${params.get(reference)}`) || null : null;
+        selected = reference ? index.byReference.get(`${reference}:${params.get(reference)}`) || null
+          : entries.find((entry) => entry.id) || entries[0] || null;
         if (reference && !selected) announce("This patient record is unavailable in this browser.", true);
         newPatient.disabled = false;
         renderDirectory();
@@ -337,12 +580,20 @@
       }
     }
 
-    for (const form of [profileForm, entryForm]) {
+    for (const form of [profileForm, entryForm, procedureForm]) {
       form.querySelectorAll("[data-close-dialog]").forEach((item) => item.addEventListener("click", () => form.closest("dialog").close()));
     }
     newPatient.disabled = true;
     newPatient.addEventListener("click", () => openProfileForm());
     search.addEventListener("input", renderDirectory);
+    fileInput.accept = allFileFormats;
+    entryForm.elements.kind.addEventListener("change", updateFilePicker);
+    fileInput.addEventListener("change", updateFilePicker);
+    entryForm.querySelector("#clear-patient-files").addEventListener("click", () => {
+      fileInput.value = "";
+      updateFilePicker();
+      fileInput.focus();
+    });
 
     profileForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -366,6 +617,7 @@
           return stored;
         });
         profileForm.closest("dialog").close();
+        notifyChange();
         if (!root.isConnected) return;
         updateReference({ key: `patient:${profile.id}` });
         search.value = "";
@@ -378,31 +630,81 @@
 
     entryForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (!recordPatient?.id) return;
       const fields = new FormData(entryForm);
       const record = { id: createId("REC"), patientId: recordPatient.id };
       for (const name of ["kind", "title", "date", "clinician", "notes"]) record[name] = String(fields.get(name)).trim();
+      const files = [...fileInput.files];
+      if (!record.title && files.length) record.title = files[0].name.replace(/\.[^.]+$/, "").slice(0, 140) || recordTypes[record.kind];
       const errorMessage = entryForm.querySelector("[data-dialog-message]");
-      if (!record.title || !recordTypes[record.kind] || !booking.formatDate(record.date)) return announce("Enter a title and a valid date.", true, errorMessage);
+      if (!record.title || !entryTypes.includes(record.kind) || !booking.formatDate(record.date)) return announce("Choose a record type, title, and valid date.", true, errorMessage);
       const submit = entryForm.querySelector("[type=submit]");
       submit.disabled = true;
       try {
-        record.attachment = await acceptAttachment(fields.get("file"));
-        if (record.kind === "xray" && !record.attachment) throw new Error("Choose an image or PDF for this X-ray record.");
+        if (!files.length && record.kind === "document") throw new Error("Choose at least one file for this record.");
+        record.attachments = await Promise.all(files.map(acceptAttachment));
         await transaction("records", "readwrite", (store) => store.add(record));
         entryForm.closest("dialog").close();
+        notifyChange();
         if (!root.isConnected) return;
-        announce("Patient record saved.");
+        announce(files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} saved to the chart.` : "Patient record saved.");
         renderDetails();
       } catch (error) {
         announce(error.name === "QuotaExceededError" ? "This browser does not have enough storage for the attachment." : error.message || "The record could not be saved.", true, errorMessage);
       } finally { submit.disabled = false; }
     });
 
+    procedureForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!procedurePatient) return;
+      const original = editingProcedure;
+      const fields = new FormData(procedureForm);
+      const note = {
+        id: original?.id || createId("REC"),
+        patientId: procedurePatient,
+        kind: "procedure",
+        updatedAt: new Date().toISOString(),
+      };
+      for (const field of ["title", "date", "clinician", "notes"]) note[field] = String(fields.get(field)).trim();
+      const errorMessage = procedureForm.querySelector("[data-dialog-message]");
+      if (!note.title || !note.notes || !booking.formatDate(note.date)) {
+        return announce("Enter a procedure, a valid date, and instructions for the doctor.", true, errorMessage);
+      }
+      const submit = procedureForm.querySelector("[type=submit]");
+      let changed = false;
+      submit.disabled = true;
+      try {
+        await transaction("records", "readwrite", (store, tx) => {
+          if (!original) return store.add(note);
+          const stored = store.get(note.id);
+          stored.onsuccess = () => {
+            const latest = stored.result;
+            if (latest?.patientId === note.patientId && latest.kind === note.kind && latest.updatedAt === original.updatedAt) {
+              store.put({ ...latest, ...note });
+            } else {
+              changed = true;
+              tx.abort();
+            }
+          };
+          return stored;
+        });
+        procedureForm.closest("dialog").close();
+        notifyChange();
+        if (!root.isConnected) return;
+        announce("Procedure note saved.");
+        openedRecord = note.id;
+        renderDetails();
+      } catch (error) {
+        announce(changed ? "This note changed in another view. Reopen it to see the latest instructions."
+          : "The procedure note could not be saved in this browser.", true, errorMessage);
+      } finally { submit.disabled = false; }
+    });
+
     window.addEventListener("storage", (event) => {
-      if (root.isConnected && [installmentKey, booking.appointmentKey, booking.settingsKey, "orilla-dental-history-v1"].includes(event.key)) refresh();
+      if (root.isConnected && [changeKey, installmentKey, booking.appointmentKey, booking.settingsKey, "orilla-dental-history-v1"].includes(event.key)) refresh();
     });
     refresh();
   }
 
-  window.clinicPatients = { mount };
+  window.clinicPatients = { mount, readActivity, changeKey };
 })();

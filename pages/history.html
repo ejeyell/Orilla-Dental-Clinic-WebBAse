@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Patient History | Orilla Dental Clinic</title>
     <script src="../scripts/theme.js"></script>
+    <script src="../scripts/dialogs.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
@@ -57,39 +58,42 @@
           <div class="sidebar-spacer" aria-hidden="true"></div>
         </aside>
 
-        <main class="main-panel history-main">
-          <header class="all-appointments-header">
+        <main class="main-panel clinic-workspace history-main" id="clinic-history-page">
+          <header class="workspace-header">
             <div>
               <h1>Patient History</h1>
-              <p>Appointments, installments, and payment activity</p>
+              <p>Review appointments, payments, and entries from patient charts.</p>
             </div>
-            <a class="primary-btn back-to-day-btn" href="index.html">Today's List</a>
+            <a class="secondary-btn" href="patients.html" data-admin-route>Patient records</a>
           </header>
 
-          <section class="history-content" aria-live="polite">
-            <div class="history-toolbar">
-              <label for="history-search">Search patient history</label>
-              <input id="history-search" type="search" placeholder="Name, contact, details, or date" autocomplete="off" />
-              <label class="history-type-label" for="history-type">Activity</label>
-              <select id="history-type">
-                <option value="all">All activity</option>
-                <option value="appointment">Appointments</option>
-                <option value="loan">Installments</option>
-                <option value="payment">Payments</option>
-              </select>
-              <span id="history-count"></span>
+          <p id="history-warning" class="booking-feedback is-error" role="status" hidden></p>
+          <section class="workspace-panel" aria-label="Patient history">
+            <div class="workspace-toolbar history-filters" role="search" aria-label="Filter patient history">
+              <label class="history-search-field">Search activity <input id="history-search" type="search" placeholder="Patient, ID, service, or file" autocomplete="off" /></label>
+              <label>Activity type
+                <select id="history-type">
+                  <option value="all">All activity</option>
+                  <option value="appointment">Appointments</option>
+                  <option value="loan">Installments</option>
+                  <option value="payment">Payments</option>
+                  <option value="record">Chart entries</option>
+                </select>
+              </label>
+              <label>From date <input id="history-from" type="date" /></label>
+              <label>Through date <input id="history-through" type="date" /></label>
+              <button id="history-reset" class="table-button" type="button">Clear filters</button>
+              <span id="history-count" class="workspace-result" role="status"></span>
             </div>
-            <div class="table-scroll history-table-scroll">
-              <table class="appointments-table history-table">
+            <div class="workspace-table-scroll">
+              <table class="workspace-table stacked-table activity-table" aria-label="Patient activity">
                 <thead>
                   <tr>
-                    <th>Date / Time</th>
-                    <th>Type</th>
-                    <th>Patient</th>
-                    <th>Contact No.</th>
-                    <th>Activity / Service</th>
-                    <th>Amount</th>
-                    <th>Status</th>
+                    <th scope="col">Date / time</th>
+                    <th scope="col">Patient</th>
+                    <th scope="col">Activity</th>
+                    <th scope="col">Status / amount</th>
+                    <th scope="col">Details</th>
                   </tr>
                 </thead>
                 <tbody id="history-list"></tbody>
@@ -100,201 +104,242 @@
       </div>
     </div>
 
+    <dialog class="appointment-dialog" id="history-detail-dialog" aria-labelledby="history-detail-heading">
+      <form method="dialog">
+        <div class="dialog-heading"><h2 id="history-detail-heading">Activity details</h2><button type="submit" class="dialog-close" aria-label="Close activity details">×</button></div>
+        <dl id="history-detail-summary" class="activity-detail-summary"></dl>
+        <p id="history-detail-note" class="dialog-description"></p>
+        <div class="dialog-actions">
+          <button class="cancel-btn" type="submit">Close</button>
+          <a class="table-button" id="history-open-appointment" data-admin-route hidden>Open appointment</a>
+          <a class="primary-btn" id="history-open-chart" data-admin-route hidden>Open patient chart</a>
+        </div>
+      </form>
+    </dialog>
+
     <script>
-      const appointmentStorageKey = "orilla-dental-appointments-v1";
-      const loanStorageKey = "orilla-dental-loan-customers-v1";
-      const historyList = document.querySelector("#history-list");
-      const searchInput = document.querySelector("#history-search");
-      const typeFilter = document.querySelector("#history-type");
+      const historyPage = document.querySelector("#clinic-history-page");
+      const historyList = historyPage.querySelector("#history-list");
+      const searchInput = historyPage.querySelector("#history-search");
+      const typeFilter = historyPage.querySelector("#history-type");
+      const fromDate = historyPage.querySelector("#history-from");
+      const throughDate = historyPage.querySelector("#history-through");
+      const resetFilters = historyPage.querySelector("#history-reset");
+      const resultCount = historyPage.querySelector("#history-count");
+      const warning = historyPage.querySelector("#history-warning");
+      const detailDialog = document.querySelector("#history-detail-dialog");
+      const booking = window.clinicBooking;
+      const installmentKey = "orilla-dental-loan-customers-v1";
+      const activityLabels = { appointment: "Appointment", loan: "Installment", payment: "Payment", record: "Chart entry" };
+      const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "PHP" });
+      const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+      let rows = [];
+      let loadVersion = 0;
 
-      function loadRecords(key, label, isValid) {
-        try {
-          const saved = localStorage.getItem(key);
-          if (!saved) return [];
-          const parsed = JSON.parse(saved);
-          if (!Array.isArray(parsed)) throw new TypeError(`Saved ${label} must be a list.`);
-          return parsed.filter(isValid);
-        } catch (error) {
-          console.error(`Could not load ${label}:`, error);
-          return null;
-        }
+      function make(tag, content, className = "") {
+        const item = document.createElement(tag);
+        item.className = className;
+        item.textContent = content || "";
+        return item;
       }
 
-      function formatDate(dateString) {
-        const [year, month, day] = dateString.split("-").map(Number);
-        return new Intl.DateTimeFormat(undefined, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        }).format(new Date(year, month - 1, day));
-      }
+      function readActivity() {
+        const unavailable = [];
+        const safeRead = (read, label) => {
+          try {
+            const list = read();
+            if (Array.isArray(list)) return list;
+          } catch (error) { console.warn(`Could not read ${label}:`, error); }
+          unavailable.push(label);
+          return [];
+        };
 
-      function formatTime(timeString) {
-        if (!/^\d{2}:\d{2}$/.test(timeString || "")) return "Not recorded";
-        const [hours, minutes] = timeString.split(":").map(Number);
-        return new Intl.DateTimeFormat(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-        }).format(new Date(2000, 0, 1, hours, minutes));
-      }
+        const appointments = safeRead(() => booking.readAppointments(), "appointments")
+          .filter((item) => item?.name && booking.formatDate(item.date));
+        const installments = safeRead(() => JSON.parse(localStorage.getItem(installmentKey) || "[]"), "installments")
+          .filter((item) => item?.name && booking.formatDate(item.date)
+            && Number.isFinite(Number(item.amount)) && Number.isFinite(Number(item.paid)));
+        const events = safeRead(() => window.clinicHistory.read(), "activity log");
+        const appointmentIndex = new Map(appointments.map((item) => [item.id, item.date]));
+        const installmentIds = new Set(installments.map((item) => item.id));
 
-      function formatDateTime(dateString) {
-        const date = new Date(dateString);
-        if (Number.isNaN(date.getTime())) return "Not recorded";
-        return new Intl.DateTimeFormat(undefined, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        }).format(date);
-      }
-
-      function formatCurrency(amount) {
-        return new Intl.NumberFormat(undefined, {
-          style: "currency",
-          currency: "PHP",
-        }).format(amount);
-      }
-
-      function appendCell(row, text) {
-        const cell = document.createElement("td");
-        cell.textContent = text;
-        row.append(cell);
-        return cell;
-      }
-
-      function getHistoryRows() {
-        const appointments = loadRecords(
-          appointmentStorageKey,
-          "appointments",
-          (item) => item && typeof item.name === "string" && typeof item.date === "string" &&
-            /^\d{4}-\d{2}-\d{2}$/.test(item.date)
-        );
-        const loans = loadRecords(
-          loanStorageKey,
-          "loan customers",
-          (item) => item && typeof item.name === "string" && typeof item.service === "string" &&
-            typeof item.date === "string" && Number.isFinite(Number(item.amount)) &&
-            Number.isFinite(Number(item.paid))
-        );
-        const events = window.clinicHistory.read();
-        if (appointments === null || loans === null || events === null) return null;
-
-        const rows = [
-          ...appointments.map((appointment) => ({
+        const list = [
+          ...appointments.map((item) => ({
             eventType: "appointment",
-            action: "Appointment",
-            patientName: appointment.name,
-            contact: appointment.contact || "",
-            details: `${appointment.reason || "Appointment"}${appointment.time ? ` · ${formatTime(appointment.time)}` : ""}`,
-            amount: null,
-            occurredAt: appointment.date,
-            displayDate: `${formatDate(appointment.date)}${appointment.time ? ` · ${formatTime(appointment.time)}` : ""}`,
-            status: appointment.done ? "Finished" : appointment.notHere ? "Not here" : "Scheduled",
-            appointmentId: appointment.id,
-            appointmentDate: appointment.date,
+            action: item.reason || "Appointment",
+            details: item.requested ? "Online appointment request" : "",
+            patientName: item.name,
+            contact: item.contact,
+            occurredAt: item.date,
+            time: item.time,
+            status: item.requested && item.requestStatus !== "confirmed"
+              ? item.requestStatus === "declined" ? "Declined" : "Pending request"
+              : item.done ? "Finished" : item.notHere ? "Not here" : "Scheduled",
+            appointmentId: item.id,
+            appointmentDate: item.date,
           })),
-          ...loans.map((loan) => ({
+          ...installments.map((item) => ({
             eventType: "loan",
-            action: "Installment record",
-            patientName: loan.name,
-            contact: loan.contact || "",
-            details: `${loan.service} · Paid ${formatCurrency(Number(loan.paid))} · Balance ${formatCurrency(Math.max(0, Number(loan.amount) - Number(loan.paid)))}`,
-            amount: Number(loan.amount),
-            occurredAt: loan.date,
-            displayDate: formatDate(loan.date),
-            status: Number(loan.paid) >= Number(loan.amount) ? "Paid in full" : "Outstanding",
+            action: item.service || "Installment",
+            details: `Paid ${currency.format(Number(item.paid))} · Balance ${currency.format(Math.max(0, Number(item.amount) - Number(item.paid)))}`,
+            patientName: item.name,
+            contact: item.contact,
+            amount: Number(item.amount),
+            occurredAt: item.date,
+            status: Number(item.paid) >= Number(item.amount) ? "Paid in full" : "Outstanding",
+            loanId: item.id,
           })),
-          ...events
-            .filter((entry) => !["Loan added", "Installment added"].includes(entry.action) && !(
-              entry.eventType === "appointment" &&
-              entry.action === "Appointment scheduled" &&
-              appointments.some((appointment) => appointment.id === entry.appointmentId)
-            ))
-            .map((entry) => ({
-              ...entry,
-              status: entry.action,
-            })),
+          ...events.filter((item) => !(
+            (item.action === "Appointment scheduled" && appointmentIndex.has(item.appointmentId))
+            || (["Loan added", "Installment added"].includes(item.action) && installmentIds.has(item.loanId))
+          )).map((item) => ({ ...item, appointmentDate: appointmentIndex.get(item.appointmentId) })),
         ];
-        return rows;
+        return { list, unavailable };
+      }
+
+      function prepare(entry) {
+        const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(entry.occurredAt);
+        const time = booking.formatTime(entry.time);
+        const moment = new Date(dateOnly ? `${entry.occurredAt}T${time ? entry.time : "00:00"}:00` : entry.occurredAt);
+        const date = dateOnly ? entry.occurredAt : Number.isNaN(moment.getTime()) ? "" : booking.dateKey(moment);
+        const label = entry.category || activityLabels[entry.eventType] || "Activity";
+        const displayDate = dateOnly ? [booking.formatDate(date, { dateStyle: "medium" }), time].filter(Boolean).join(" · ")
+          : date ? timestamp.format(moment) : "Date unavailable";
+        const amount = entry.amount != null && Number.isFinite(Number(entry.amount)) ? currency.format(Number(entry.amount)) : "";
+        return {
+          ...entry, date, displayDate, amount, label, sortTime: moment.getTime() || 0,
+          searchText: [entry.patientName, entry.contact, entry.patientId, entry.action, entry.details, label, date, displayDate, entry.status, amount]
+            .filter(Boolean).join(" ").toLocaleLowerCase(),
+        };
+      }
+
+      function patientLink(entry) {
+        const keys = new URLSearchParams();
+        if (entry.patientId) keys.set("patient", entry.patientId);
+        else if (entry.appointmentId) keys.set("appointment", entry.appointmentId);
+        else if (entry.loanId) keys.set("installment", entry.loanId);
+        if (!keys.size) return "";
+        if (entry.recordId) keys.set("record", entry.recordId);
+        return `patients.html?${keys}`;
+      }
+
+      function setDetailLink(id, href) {
+        const link = detailDialog.querySelector(id);
+        link.hidden = !href;
+        if (href) link.href = href;
+        else link.removeAttribute("href");
+      }
+
+      function openDetails(entry) {
+        detailDialog.querySelector("h2").textContent = entry.action;
+        const facts = detailDialog.querySelector("dl");
+        facts.replaceChildren();
+        for (const [label, value] of [
+          ["Patient", entry.patientName], ["Patient ID", entry.patientId], ["Date and time", entry.displayDate],
+          ["Activity type", entry.label], ["Phone", entry.contact], ["Status", entry.status], ["Amount", entry.amount],
+        ]) {
+          if (!value) continue;
+          const fact = make("div");
+          fact.append(make("dt", label), make("dd", value));
+          facts.append(fact);
+        }
+        const note = detailDialog.querySelector("#history-detail-note");
+        note.textContent = entry.details || "";
+        note.hidden = !entry.details;
+        setDetailLink("#history-open-chart", patientLink(entry));
+        setDetailLink("#history-open-appointment", entry.appointmentDate && entry.appointmentId
+          ? `index.html?date=${encodeURIComponent(entry.appointmentDate)}&edit=${encodeURIComponent(entry.appointmentId)}` : "");
+        detailDialog.showModal();
+        detailDialog.querySelector(".dialog-actions button").focus();
       }
 
       function renderHistory() {
-        historyList.replaceChildren();
-        const rows = getHistoryRows();
-        if (rows === null) {
-          const row = document.createElement("tr");
-          const cell = appendCell(row, "History could not be loaded from this browser. Check the browser console for details.");
-          cell.colSpan = 7;
-          cell.className = "empty-list";
-          historyList.append(row);
-          document.querySelector("#history-count").textContent = "";
-          return;
-        }
-
         const query = searchInput.value.trim().toLocaleLowerCase();
-        const selectedType = typeFilter.value;
-        const filtered = rows
-          .filter((entry) => {
-            const searchable = [
-              entry.patientName,
-              entry.contact,
-              entry.details,
-              entry.action,
-              entry.eventType,
-              entry.occurredAt,
-              formatDateTime(entry.occurredAt),
-            ].join(" ").toLocaleLowerCase();
-            return (selectedType === "all" || entry.eventType === selectedType) &&
-              searchable.includes(query);
-          })
-          .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
-
-        document.querySelector("#history-count").textContent =
-          `${filtered.length} ${filtered.length === 1 ? "activity" : "activities"}`;
-
-        if (filtered.length === 0) {
-          const row = document.createElement("tr");
-          const cell = appendCell(row, query || selectedType !== "all"
-            ? "No history matches these filters."
-            : "No patient history is available yet.");
-          cell.colSpan = 7;
-          cell.className = "empty-list";
-          historyList.append(row);
+        const type = typeFilter.value;
+        const from = fromDate.value;
+        const through = throughDate.value;
+        const filtered = rows.filter((entry) => (type === "all" || entry.eventType === type)
+          && (!from || entry.date >= from) && (!through || (entry.date && entry.date <= through))
+          && entry.searchText.includes(query));
+        historyList.replaceChildren();
+        resetFilters.disabled = !query && type === "all" && !from && !through;
+        resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`;
+        if (!filtered.length) {
+          const row = historyList.insertRow();
+          const cell = row.insertCell();
+          cell.colSpan = 5;
+          cell.className = "workspace-empty";
+          cell.textContent = from && through && from > through ? "The through date must be on or after the from date."
+            : resetFilters.disabled ? "No patient history has been recorded yet." : "No activity matches these filters.";
           return;
         }
-
-        filtered.forEach((entry) => {
+        for (const entry of filtered) {
           const row = document.createElement("tr");
-          appendCell(row, entry.displayDate || formatDateTime(entry.occurredAt));
-          appendCell(row, entry.eventType === "appointment"
-            ? "Appointment"
-            : entry.eventType === "payment" ? "Payment" : "Installment");
-          appendCell(row, entry.patientName);
-          appendCell(row, entry.contact || "—");
-          appendCell(row, `${entry.action}${entry.details ? ` · ${entry.details}` : ""}`);
-          appendCell(row, Number.isFinite(Number(entry.amount)) && entry.amount !== null
-            ? formatCurrency(Number(entry.amount))
-            : "—");
-          const statusCell = document.createElement("td");
-          statusCell.textContent = entry.status || "Recorded";
-          if (entry.eventType === "appointment" && entry.action === "Appointment" && entry.appointmentId) {
-            const link = document.createElement("a");
-            link.className = "history-open-link";
-            link.href = `index.html?date=${encodeURIComponent(entry.appointmentDate)}&edit=${encodeURIComponent(entry.appointmentId)}`;
-            link.textContent = "Open";
-            link.setAttribute("aria-label", `Open ${entry.patientName}'s appointment`);
-            statusCell.append(document.createElement("br"), link);
+          const date = make("td", entry.displayDate, "activity-date");
+          date.dataset.label = "Date / time";
+          const patient = make("th", "", "table-patient");
+          patient.scope = "row";
+          const href = patientLink(entry);
+          const name = make(href ? "a" : "strong", entry.patientName);
+          if (href) {
+            name.href = href;
+            name.dataset.adminRoute = "";
           }
-          row.append(statusCell);
+          const identifier = entry.patientId || entry.contact;
+          patient.append(name);
+          if (identifier) patient.append(make("span", identifier));
+          const activity = make("td", "", "activity-description");
+          activity.dataset.label = "Activity";
+          const description = make("div");
+          description.append(make("span", entry.label, `workspace-chip activity-type-${entry.eventType}`), make("strong", entry.action));
+          if (entry.details) description.append(make("span", entry.details, "table-secondary"));
+          activity.append(description);
+          const status = make("td", "", "activity-status");
+          status.dataset.label = "Status / amount";
+          if (entry.status || entry.amount) {
+            const summary = make("div");
+            if (entry.status) summary.append(make("span", entry.status, "workspace-chip"));
+            if (entry.amount) summary.append(make("strong", entry.amount));
+            status.append(summary);
+          } else status.textContent = "—";
+          const actions = make("td", "", "workspace-actions");
+          const view = make("button", "View details", "table-button dialog-trigger");
+          view.type = "button";
+          view.setAttribute("aria-label", `View ${entry.action} for ${entry.patientName}`);
+          view.addEventListener("click", () => openDetails(entry));
+          actions.append(view);
+          row.append(date, patient, activity, status, actions);
           historyList.append(row);
-        });
+        }
       }
 
-      searchInput.addEventListener("input", renderHistory);
-      typeFilter.addEventListener("change", renderHistory);
-      renderHistory();
+      async function refreshHistory() {
+        const version = ++loadVersion;
+        const { list, unavailable } = readActivity();
+        try { list.push(...await window.clinicPatients.readActivity()); }
+        catch (error) {
+          console.warn("Could not read patient chart entries:", error);
+          unavailable.push("patient charts");
+        }
+        if (!historyPage.isConnected || version !== loadVersion) return;
+        rows = list.map(prepare).sort((a, b) => b.sortTime - a.sortTime);
+        warning.hidden = !unavailable.length;
+        warning.textContent = unavailable.length ? `Could not load ${unavailable.join(", ")} from this browser.` : "";
+        renderHistory();
+      }
+
+      for (const input of [searchInput, typeFilter, fromDate, throughDate]) input.addEventListener("input", renderHistory);
+      resetFilters.addEventListener("click", () => {
+        searchInput.value = fromDate.value = throughDate.value = "";
+        typeFilter.value = "all";
+        renderHistory();
+        searchInput.focus();
+      });
+      detailDialog.querySelectorAll("a[data-admin-route]").forEach((link) => link.addEventListener("click", () => detailDialog.close()));
+      window.addEventListener("storage", (event) => {
+        if (historyPage.isConnected && [booking.appointmentKey, installmentKey, "orilla-dental-history-v1", window.clinicPatients.changeKey].includes(event.key)) refreshHistory();
+      });
+      refreshHistory();
     </script>
   </body>
 </html>

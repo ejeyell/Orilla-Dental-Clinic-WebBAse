@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Installments | Orilla Dental Clinic</title>
     <script src="../scripts/theme.js"></script>
+    <script src="../scripts/dialogs.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
@@ -62,7 +63,7 @@
               <h1>Installments</h1>
               <p>Track partial payments and remaining balances for clinic services.</p>
             </div>
-            <button class="primary-btn" id="add-loan" type="button">Add installment</button>
+            <button class="primary-btn dialog-trigger" id="add-loan" type="button">Add installment</button>
           </header>
 
           <div class="workspace-metrics" aria-label="Installment totals">
@@ -110,7 +111,7 @@
     </div>
 
     <dialog class="appointment-dialog" id="loan-dialog" aria-labelledby="loan-dialog-title">
-      <form id="loan-form">
+      <form id="loan-form" class="dialog-form-grid">
         <div class="dialog-heading">
           <h2 id="loan-dialog-title">Add installment</h2>
           <button class="dialog-close" id="close-loan-dialog" type="button" aria-label="Close dialog">×</button>
@@ -123,7 +124,7 @@
           Contact number
           <input name="contact" type="tel" required maxlength="30" autocomplete="tel" />
         </label>
-        <label>
+        <label class="dialog-wide">
           Service
           <input name="service" type="text" required maxlength="100" placeholder="e.g. Tooth removal, braces" />
         </label>
@@ -145,7 +146,7 @@
           <input name="date" type="date" required />
         </label>
         <p class="loan-form-error" id="loan-form-error" role="alert" hidden></p>
-        <div class="dialog-actions loan-dialog-actions">
+        <div class="dialog-actions">
           <button class="cancel-btn loan-delete-dialog-btn" id="delete-loan" type="button" hidden>Delete installment</button>
           <button class="cancel-btn" id="cancel-loan" type="button">Cancel</button>
           <button class="primary-btn" type="submit">Save installment</button>
@@ -196,7 +197,7 @@
           return true;
         } catch (error) {
           console.error("Could not save loan customers:", error);
-          alert("Installment information could not be saved in this browser.");
+          window.clinicDialogs.notice("Installment information could not be saved in this browser.");
           return false;
         }
       }
@@ -273,7 +274,7 @@
           actionCell.className = "workspace-actions";
           const editButton = document.createElement("button");
           editButton.type = "button";
-          editButton.className = "table-button";
+          editButton.className = "table-button dialog-trigger";
           editButton.textContent = "Edit";
           editButton.setAttribute("aria-label", `Edit installment for ${loan.name}`);
           editButton.dataset.loanId = loan.id;
@@ -289,7 +290,7 @@
           if (!isPaid) {
             const recordPayment = document.createElement("button");
             recordPayment.type = "button";
-            recordPayment.className = "table-button";
+            recordPayment.className = "table-button dialog-trigger";
             recordPayment.textContent = "Add payment";
             recordPayment.dataset.loanAction = "payment";
             recordPayment.dataset.loanId = loan.id;
@@ -341,7 +342,6 @@
         document.querySelector("#loan-dialog-title").textContent =
           loan ? "Edit installment" : "Add installment";
         document.querySelector("#delete-loan").hidden = !loan;
-        document.querySelector(".loan-dialog-actions").classList.toggle("has-delete", Boolean(loan));
         form.querySelector('[type="submit"]').textContent =
           loan ? "Save changes" : "Save installment";
         dialog.showModal();
@@ -405,10 +405,17 @@
         if (button.dataset.loanAction === "payment") form.elements.quickPayment.focus();
       });
 
-      document.querySelector("#delete-loan").addEventListener("click", () => {
+      document.querySelector("#delete-loan").addEventListener("click", async () => {
         loans = loadLoans();
         const loan = loans.find((item) => item.id === editingId);
-        if (!loan || !window.confirm(`Delete the installment for ${loan.name}? This cannot be undone.`)) return;
+        if (!loan || !await window.clinicDialogs.confirm({
+          title: "Delete installment?",
+          message: `This will remove the installment for ${loan.name}.`,
+          accept: "Delete installment",
+          danger: true,
+        })) return;
+        loans = loadLoans();
+        if (!loans.some((item) => item.id === loan.id)) return;
         const previousLoans = loans;
         loans = loans.filter((item) => item.id !== loan.id);
         if (!saveLoans()) {

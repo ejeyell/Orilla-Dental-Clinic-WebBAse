@@ -34,7 +34,7 @@
       return true;
     } catch (error) {
       console.error("Could not record clinic history:", error);
-      alert("The information was saved, but the activity could not be added to History.");
+      window.clinicDialogs.notice("The information was saved, but the activity could not be added to History.");
       return false;
     }
   }

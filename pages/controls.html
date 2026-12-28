@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Controls | Orilla Dental Clinic</title>
     <script src="../scripts/theme.js"></script>
+    <script src="../scripts/dialogs.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
@@ -212,8 +213,12 @@
       });
 
       clearCall.addEventListener("click", () => saveCallState({ ...getDisplayState(), currentId: null }));
-      resetQueue.addEventListener("click", () => {
-        if (!window.confirm("Reset today's waiting-room call queue?")) return;
+      resetQueue.addEventListener("click", async () => {
+        if (!await window.clinicDialogs.confirm({
+          title: "Reset today's queue?",
+          message: "Patients already called will be returned to the waiting list.",
+          accept: "Reset queue",
+        })) return;
         saveCallState({ date: booking.dateKey(), currentId: null, calledIds: [] });
       });
 

@@ -100,6 +100,7 @@
 .workspace-tabs button:hover, .table-button:hover:not(:disabled) { border-color: var(--booking-accent); }
 .workspace-tabs button[aria-pressed="true"], .table-button.is-primary { border-color: var(--booking-accent); background: var(--booking-selected); color: var(--booking-accent); }
 .table-button.is-danger { color: var(--booking-full); }
+.clinic-workspace .dialog-trigger { min-height: 44px; padding: 8px 12px; }
 .workspace-tabs button span { color: inherit; font-variant-numeric: tabular-nums; }
 .workspace-chip {
   display: inline-flex;
@@ -195,7 +196,8 @@
 .waiting-control-queue li { padding: 6px 7px; border-bottom: 1px solid var(--booking-border); font-size: .83rem; overflow-wrap: anywhere; }
 .waiting-control-queue li span { display: inline-block; margin-left: 8px; color: var(--booking-muted); }
 
-.patient-workspace { display: grid; grid-template-columns: minmax(220px, .55fr) minmax(0, 1.45fr); align-items: start; gap: 15px; }
+.patient-workspace { display: grid; grid-template-columns: minmax(205px, min(24%, 295px)) minmax(0, 1fr); align-items: start; gap: 15px; }
+.patient-sidebar { display: grid; min-width: 0; gap: 12px; }
 .patient-directory .workspace-card-heading { display: grid; gap: 10px; }
 .patient-directory-list { display: grid; max-height: min(57vh, 560px); overflow: auto; border-top: 1px solid var(--booking-border); }
 .patient-directory-item { display: grid; gap: 4px; min-width: 0; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--booking-border); background: var(--booking-surface); color: var(--booking-text); text-align: left; cursor: pointer; }
@@ -204,8 +206,36 @@
 .patient-directory-item:hover { background: var(--booking-muted-surface); }
 .patient-directory-item[aria-pressed="true"] { background: var(--booking-selected); box-shadow: inset 3px 0 var(--booking-accent); }
 .patient-directory-item:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: -2px; }
-.patient-detail { display: grid; min-width: 0; gap: 12px; }
+.patient-detail { container: patient-chart / inline-size; display: grid; min-width: 0; gap: 12px; }
 .patient-section, .patient-profile { display: grid; gap: 12px; padding: clamp(12px, 1.9vw, 19px); }
+.chart-summary-list { display: grid; gap: 0; margin: 0; }
+.chart-summary-list > div { display: grid; gap: 2px; padding: 9px 0; border-top: 1px solid var(--booking-border); }
+.chart-summary-list dt { color: var(--booking-muted); font-size: .76rem; }
+.chart-summary-list dd { margin: 0; color: var(--booking-text); font-size: .91rem; font-weight: 700; overflow-wrap: anywhere; }
+.patient-chart-grid { display: grid; min-width: 0; gap: 12px; align-items: start; grid-template-areas: "visits" "payments"; }
+.patient-chart-grid.has-profile { grid-template-areas: "procedures" "visits" "files" "payments"; }
+.procedure-notes-section { grid-area: procedures; border-inline-start: 3px solid var(--booking-accent); }
+.procedure-notes-header h3 { font-size: 1rem; }
+.procedure-note-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.procedure-note-card { display: grid; min-width: 0; align-content: start; gap: 6px; padding: clamp(10px, 1.3vw, 15px); border: 1px solid var(--booking-border); border-radius: 9px; background: var(--booking-muted-surface); }
+.procedure-note-card:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 2px; }
+.procedure-note-card h4 { margin: 0; color: var(--booking-text); font-size: .94rem; line-height: 1.35; overflow-wrap: anywhere; }
+.procedure-note-meta { margin: 0; color: var(--booking-muted); font-size: .78rem; overflow-wrap: anywhere; }
+.procedure-instructions { margin: 3px 0 0; color: var(--booking-text); font-size: .89rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.procedure-note-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 5px; }
+.patient-files-section { grid-area: files; }
+.patient-visits-section { grid-area: visits; }
+.patient-payments-section { grid-area: payments; }
+.patient-upload-button { justify-self: start; margin: 0; }
+.patient-file-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); width: 100%; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.patient-file-card { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--booking-border); border-radius: 8px; background: var(--booking-muted-surface); }
+.patient-file-card > strong { font-size: .77rem; overflow-wrap: anywhere; }
+.patient-file-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.patient-file-actions > * { flex: 1 1 auto; }
+.patient-file-preview { display: grid; justify-items: center; gap: 5px; min-height: 44px; padding: 5px; border: 1px solid var(--booking-border); border-radius: 7px; background: var(--booking-surface); color: var(--booking-accent); font-size: .74rem; font-weight: 700; cursor: zoom-in; }
+.patient-file-preview:hover { border-color: var(--booking-accent); }
+.patient-file-preview:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 2px; }
+.patient-history-row:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 4px; border-radius: 4px; }
 .patient-profile .workspace-heading-row > div { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
 .patient-profile h2 { font-size: 1.16rem; }
 .patient-facts { display: flex; flex-wrap: wrap; gap: 7px 20px; margin: 0; }
@@ -215,14 +245,42 @@
 .patient-history-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-top: 1px solid var(--booking-border); padding: 9px 0 3px; font-size: .85rem; overflow-wrap: anywhere; }
 .patient-history-row > div { display: grid; min-width: 0; gap: 4px; flex: 1 1 150px; }
 .patient-note { flex: 1 0 100%; margin: 0; color: var(--booking-muted); font-size: .84rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.patient-history-row > a { display: grid; flex: 1 0 100%; gap: 8px; }
-.patient-image { display: block; max-width: 100%; max-height: 210px; border: 1px solid var(--booking-border); border-radius: 7px; object-fit: contain; }
+.patient-image { display: block; max-width: 100%; height: 110px; object-fit: contain; }
 .patient-dialog textarea { resize: vertical; }
 .patient-dialog small { color: var(--booking-muted); font-size: .75rem; line-height: 1.4; }
+.patient-dialog .patient-file-picker { padding: 12px; border: 1px dashed var(--booking-accent); border-radius: 9px; background: var(--booking-muted-surface); }
+.patient-file-picker input::file-selector-button { min-height: 40px; margin-inline-end: 10px; padding: 7px 11px; border: 1px solid var(--booking-border); border-radius: 6px; background: var(--booking-selected); color: var(--booking-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.patient-file-selection { padding: 10px 12px; border-radius: 8px; background: var(--booking-muted-surface); font-size: .83rem; }
+.patient-file-selection ul { margin: 5px 0 0; padding-left: 19px; overflow-wrap: anywhere; }
+.patient-image-dialog { width: min(900px, calc(100% - 28px)); }
+.patient-image-dialog h2 { overflow-wrap: anywhere; }
+.patient-image-dialog img { display: block; width: 100%; max-height: 61dvh; object-fit: contain; border-radius: 8px; background: #101828; }
+
+.history-filters { align-items: flex-end; }
+.history-filters label { flex: 1 1 132px; }
+.history-filters .history-search-field { flex-grow: 2; }
+.history-filters .table-button { min-height: 40px; }
+.history-filters .workspace-result { margin-inline-start: auto; }
+.activity-table .activity-date { min-width: 100px; color: var(--booking-muted); }
+.activity-description > div, .activity-status > div { display: grid; justify-items: start; gap: 4px; }
+.activity-description .table-secondary { display: -webkit-box; max-width: 51ch; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.activity-type-appointment { background: var(--booking-selected); color: var(--booking-accent); }
+.activity-type-payment { background: var(--booking-open-bg); color: var(--booking-open); }
+.activity-detail-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 8px; margin: 0; }
+.activity-detail-summary div { min-width: 0; padding: 9px 12px; border: 1px solid var(--booking-border); border-radius: 7px; background: var(--booking-muted-surface); }
+.activity-detail-summary dt { color: var(--booking-muted); font-size: .76rem; }
+.activity-detail-summary dd { margin: 3px 0 0; font-size: .87rem; font-weight: 650; overflow-wrap: anywhere; }
+#history-detail-note { white-space: pre-wrap; }
+
+@container patient-chart (min-width: 660px) {
+  .patient-chart-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); grid-template-areas: "visits payments"; }
+  .patient-chart-grid.has-profile { grid-template-areas: "procedures procedures" "visits files" "payments files"; }
+}
 
 @container (max-width: 710px) {
   .calendar-workspace, .controls-grid, .patient-workspace { grid-template-columns: minmax(0, 1fr); }
   .patient-directory-list { max-height: 270px; }
+  .patient-snapshot { display: none; }
   .workspace-toolbar label { flex: 1 1 140px; }
   .schedule-toolbar label { flex: 1 1 210px; }
   .stacked-table, .stacked-table tbody { display: block; }
