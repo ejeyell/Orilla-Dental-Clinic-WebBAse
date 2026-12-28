@@ -62,35 +62,60 @@
           <header class="workspace-header">
             <div>
               <h1>Patient History</h1>
-              <p>Review appointments, payments, and entries from patient charts.</p>
+              <p id="history-description">Review appointments, payments, and entries from patient charts.</p>
             </div>
-            <a class="secondary-btn" href="patients.html" data-admin-route>Patient records</a>
+            <div class="workspace-header-actions">
+              <a class="table-button" id="history-all" href="history.html" data-admin-route hidden>All patients</a>
+              <a class="secondary-btn" id="history-return" href="patients.html" data-admin-route>Patient records</a>
+            </div>
           </header>
 
           <p id="history-warning" class="booking-feedback is-error" role="status" hidden></p>
           <section class="workspace-panel" aria-label="Patient history">
             <div class="workspace-toolbar history-filters" role="search" aria-label="Filter patient history">
-              <label class="history-search-field">Search activity <input id="history-search" type="search" placeholder="Patient, ID, service, or file" autocomplete="off" /></label>
-              <label>Activity type
-                <select id="history-type">
-                  <option value="all">All activity</option>
-                  <option value="appointment">Appointments</option>
-                  <option value="loan">Installments</option>
-                  <option value="payment">Payments</option>
-                  <option value="record">Chart entries</option>
+              <label class="history-search-field">Search activity <input id="history-search" type="search" placeholder="Patient, clinician, service, or file" autocomplete="off" /></label>
+              <button id="history-options-toggle" class="table-button" type="button" aria-expanded="false" aria-controls="history-options">Filters and sort</button>
+              <div id="history-options">
+                <label>Activity type
+                  <select id="history-type">
+                    <option value="all">All activity</option>
+                    <option value="appointment">Appointments</option>
+                    <option value="loan">Installments</option>
+                    <option value="payment">Payments</option>
+                    <option value="record">Chart entries</option>
+                    <option value="procedure">Procedure notes</option>
+                    <option value="visit">Recorded visits</option>
+                    <option value="document">Files</option>
+                    <option value="note">General notes</option>
+                  </select>
+                </label>
+                <label>From date <input id="history-from" type="date" /></label>
+                <label>Through date <input id="history-through" type="date" /></label>
+                <label>Sort by
+                  <select id="history-order">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="patient">Patient A–Z</option>
+                    <option value="activity">Activity A–Z</option>
+                  </select>
+                </label>
+                <button id="history-reset" class="table-button" type="button">Clear filters</button>
+              </div>
+            </div>
+            <div class="history-result-bar">
+              <span id="history-count" class="workspace-result" role="status"></span>
+              <label>Rows per page
+                <select id="history-limit" class="booking-select">
+                  <option>10</option><option>25</option><option>50</option>
                 </select>
               </label>
-              <label>From date <input id="history-from" type="date" /></label>
-              <label>Through date <input id="history-through" type="date" /></label>
-              <button id="history-reset" class="table-button" type="button">Clear filters</button>
-              <span id="history-count" class="workspace-result" role="status"></span>
             </div>
-            <div class="workspace-table-scroll">
+            <div class="workspace-table-scroll" id="history-results" tabindex="-1">
               <table class="workspace-table stacked-table activity-table" aria-label="Patient activity">
                 <thead>
                   <tr>
                     <th scope="col">Date / time</th>
-                    <th scope="col">Patient</th>
+                    <th scope="col" id="history-patient-col">Patient</th>
                     <th scope="col">Activity</th>
                     <th scope="col">Status / amount</th>
                     <th scope="col">Details</th>
@@ -99,6 +124,11 @@
                 <tbody id="history-list"></tbody>
               </table>
             </div>
+            <nav class="history-pagination" aria-label="History pages" hidden>
+              <button class="table-button" id="history-prev" type="button">Previous</button>
+              <span id="history-page" aria-live="polite"></span>
+              <button class="table-button" id="history-next" type="button">Next</button>
+            </nav>
           </section>
         </main>
       </div>
@@ -125,7 +155,25 @@
       const fromDate = historyPage.querySelector("#history-from");
       const throughDate = historyPage.querySelector("#history-through");
       const resetFilters = historyPage.querySelector("#history-reset");
+      const optionsToggle = historyPage.querySelector("#history-options-toggle");
+      optionsToggle.addEventListener("click", () => {
+        optionsToggle.setAttribute("aria-expanded", String(optionsToggle.getAttribute("aria-expanded") !== "true"));
+      });
       const resultCount = historyPage.querySelector("#history-count");
+      const order = historyPage.querySelector("#history-order");
+      const limit = historyPage.querySelector("#history-limit");
+      const pagination = historyPage.querySelector(".history-pagination");
+      const previous = pagination.querySelector("#history-prev");
+      const next = pagination.querySelector("#history-next");
+      const scopeId = new URLSearchParams(location.search).get("patient");
+      let page = 1;
+      if (scopeId !== null) {
+        historyPage.querySelector("#history-all").hidden = false;
+        historyPage.querySelector("#history-description").textContent = "Loading selected chart…";
+        historyPage.querySelector("#history-patient-col").hidden = true;
+        searchInput.placeholder = "Clinician, service, or file";
+        order.querySelector('[value="patient"]').remove();
+      }
       const warning = historyPage.querySelector("#history-warning");
       const detailDialog = document.querySelector("#history-detail-dialog");
       const booking = window.clinicBooking;
@@ -160,6 +208,7 @@
           .filter((item) => item?.name && booking.formatDate(item.date)
             && Number.isFinite(Number(item.amount)) && Number.isFinite(Number(item.paid)));
         const events = safeRead(() => window.clinicHistory.read(), "activity log");
+        const dentists = safeRead(() => booking.readSettings().dentists, "clinicians");
         const appointmentIndex = new Map(appointments.map((item) => [item.id, item.date]));
         const installmentIds = new Set(installments.map((item) => item.id));
 
@@ -167,7 +216,8 @@
           ...appointments.map((item) => ({
             eventType: "appointment",
             action: item.reason || "Appointment",
-            details: item.requested ? "Online appointment request" : "",
+            details: [dentists.find((dentist) => dentist.id === item.dentistId)?.name,
+              item.requested ? "Online appointment request" : ""].filter(Boolean).join(" · "),
             patientName: item.name,
             contact: item.contact,
             occurredAt: item.date,
@@ -258,40 +308,70 @@
         const type = typeFilter.value;
         const from = fromDate.value;
         const through = throughDate.value;
-        const filtered = rows.filter((entry) => (type === "all" || entry.eventType === type)
+        const filtered = rows.filter((entry) => (type === "all" || entry.eventType === type || entry.recordKind === type
+          || (type === "document" && entry.hasFiles))
           && (!from || entry.date >= from) && (!through || (entry.date && entry.date <= through))
           && entry.searchText.includes(query));
+        filtered.sort((a, b) => {
+          if (order.value === "oldest") return a.sortTime - b.sortTime;
+          if (order.value === "patient") return a.patientName.localeCompare(b.patientName) || b.sortTime - a.sortTime;
+          if (order.value === "activity") return a.action.localeCompare(b.action) || b.sortTime - a.sortTime;
+          return b.sortTime - a.sortTime;
+        });
+        const size = Number(limit.value);
+        const totalPages = Math.max(1, Math.ceil(filtered.length / size));
+        page = Math.min(page, totalPages);
+        const start = (page - 1) * size;
+        pagination.hidden = totalPages <= 1;
+        previous.disabled = page <= 1;
+        next.disabled = page >= totalPages;
+        pagination.querySelector("#history-page").textContent = `Page ${page} of ${totalPages}`;
         historyList.replaceChildren();
-        resetFilters.disabled = !query && type === "all" && !from && !through;
-        resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`;
+        const optionCount = [type !== "all", from, through, order.value !== "newest"].filter(Boolean).length;
+        optionsToggle.textContent = optionCount ? `Filters and sort (${optionCount})` : "Filters and sort";
+        resetFilters.disabled = !query && !optionCount;
+        const range = totalPages > 1 ? `${start + 1}–${Math.min(start + size, filtered.length)} of ` : "";
+        resultCount.textContent = `${range}${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`;
         if (!filtered.length) {
           const row = historyList.insertRow();
           const cell = row.insertCell();
-          cell.colSpan = 5;
+          cell.colSpan = scopeId === null ? 5 : 4;
           cell.className = "workspace-empty";
           cell.textContent = from && through && from > through ? "The through date must be on or after the from date."
             : resetFilters.disabled ? "No patient history has been recorded yet." : "No activity matches these filters.";
           return;
         }
-        for (const entry of filtered) {
+        for (const entry of filtered.slice(start, start + size)) {
           const row = document.createElement("tr");
           const date = make("td", entry.displayDate, "activity-date");
           date.dataset.label = "Date / time";
-          const patient = make("th", "", "table-patient");
-          patient.scope = "row";
           const href = patientLink(entry);
-          const name = make(href ? "a" : "strong", entry.patientName);
-          if (href) {
-            name.href = href;
-            name.dataset.adminRoute = "";
+          row.append(date);
+          if (scopeId === null) {
+            const patient = make("th", "", "table-patient");
+            patient.scope = "row";
+            const name = make(href ? "a" : "strong", entry.patientName);
+            if (href) {
+              name.href = href;
+              name.dataset.adminRoute = "";
+            }
+            const identifier = entry.patientId || entry.contact;
+            patient.append(name);
+            if (identifier) patient.append(make("span", identifier));
+            row.append(patient);
           }
-          const identifier = entry.patientId || entry.contact;
-          patient.append(name);
-          if (identifier) patient.append(make("span", identifier));
-          const activity = make("td", "", "activity-description");
+          const activity = make(scopeId === null ? "td" : "th", "", "activity-description");
+          if (scopeId !== null) activity.scope = "row";
           activity.dataset.label = "Activity";
           const description = make("div");
-          description.append(make("span", entry.label, `workspace-chip activity-type-${entry.eventType}`), make("strong", entry.action));
+          const chartLink = scopeId !== null && entry.recordId && href;
+          const title = make(chartLink ? "a" : "strong", entry.action);
+          if (chartLink) {
+            title.href = href;
+            title.className = "workspace-link";
+            title.dataset.adminRoute = "";
+          }
+          description.append(make("span", entry.label, `workspace-chip activity-type-${entry.eventType}`), title);
           if (entry.details) description.append(make("span", entry.details, "table-secondary"));
           activity.append(description);
           const status = make("td", "", "activity-status");
@@ -308,7 +388,7 @@
           view.setAttribute("aria-label", `View ${entry.action} for ${entry.patientName}`);
           view.addEventListener("click", () => openDetails(entry));
           actions.append(view);
-          row.append(date, patient, activity, status, actions);
+          row.append(activity, status, actions);
           historyList.append(row);
         }
       }
@@ -316,22 +396,48 @@
       async function refreshHistory() {
         const version = ++loadVersion;
         const { list, unavailable } = readActivity();
-        try { list.push(...await window.clinicPatients.readActivity()); }
+        let entries = scopeId === null ? list : [];
+        let patient;
+        try {
+          const activity = await window.clinicPatients.readActivity(list, scopeId);
+          patient = activity.patient;
+          if (scopeId === null || patient) entries = activity.entries;
+        }
         catch (error) {
           console.warn("Could not read patient chart entries:", error);
           unavailable.push("patient charts");
         }
         if (!historyPage.isConnected || version !== loadVersion) return;
-        rows = list.map(prepare).sort((a, b) => b.sortTime - a.sortTime);
+        if (scopeId !== null) {
+          const back = historyPage.querySelector("#history-return");
+          back.href = patient ? `patients.html?patient=${encodeURIComponent(scopeId)}` : "patients.html";
+          back.textContent = patient ? "Back to chart" : "Patient records";
+          historyPage.querySelector("#history-description").textContent = patient
+            ? `${patient.name} · ${patient.id}` : "This patient profile is unavailable in this browser.";
+        }
+        rows = entries.map(prepare);
         warning.hidden = !unavailable.length;
         warning.textContent = unavailable.length ? `Could not load ${unavailable.join(", ")} from this browser.` : "";
         renderHistory();
       }
 
-      for (const input of [searchInput, typeFilter, fromDate, throughDate]) input.addEventListener("input", renderHistory);
+      function goToPage(number) {
+        page = number;
+        renderHistory();
+        const results = historyPage.querySelector("#history-results");
+        results.focus({ preventScroll: true });
+        historyPage.querySelector(".history-result-bar").scrollIntoView({ block: "start" });
+      }
+      previous.addEventListener("click", () => goToPage(page - 1));
+      next.addEventListener("click", () => goToPage(page + 1));
+      for (const input of [searchInput, typeFilter, fromDate, throughDate, order, limit]) {
+        input.addEventListener("input", () => { page = 1; renderHistory(); });
+      }
       resetFilters.addEventListener("click", () => {
         searchInput.value = fromDate.value = throughDate.value = "";
         typeFilter.value = "all";
+        order.value = "newest";
+        page = 1;
         renderHistory();
         searchInput.focus();
       });

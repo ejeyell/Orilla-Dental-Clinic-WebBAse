@@ -39,16 +39,17 @@ html[data-theme="dark"] {
   font: inherit;
   cursor: pointer;
 }
-.booking-calendar-navigation button { width: 38px; min-height: 36px; padding: 0; font-size: 1.3rem; line-height: 1; }
+.booking-calendar-navigation button { width: 44px; min-height: 44px; padding: 0; border-radius: 10px; color: var(--booking-accent); font-size: 1.35rem; line-height: 1; }
 .booking-calendar button:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 1px; }
-.booking-calendar button:hover:not(:disabled) { border-color: var(--booking-accent); }
+.booking-calendar button:hover:not(:disabled) { border-color: var(--booking-accent); box-shadow: inset 0 0 0 1px var(--booking-accent); }
+.booking-calendar button:hover:not(:disabled, .is-full) { background: var(--booking-selected); }
 .booking-calendar button:disabled { opacity: .45; cursor: default; }
 .booking-calendar-weekdays,
 .booking-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .booking-calendar-weekdays { color: var(--booking-muted); font-size: .65rem; font-weight: 700; text-align: center; }
 .booking-calendar-day {
   position: relative;
-  min-height: max(34px, 1.75rem);
+  min-height: max(38px, 1.75rem);
   padding: 2px 0 6px;
   font-size: .79rem;
   font-weight: 700;
@@ -69,7 +70,8 @@ html[data-theme="dark"] {
 .booking-calendar-day.is-full { background: var(--booking-full-bg); color: var(--booking-full); }
 .booking-calendar-day.is-full::after { background: var(--booking-full); }
 .booking-calendar-day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--booking-accent); border-color: var(--booking-accent); }
-.booking-calendar-day[aria-pressed="true"]:not(.is-full) { background: var(--booking-selected); color: var(--booking-accent); }
+.booking-calendar .booking-calendar-day[aria-pressed="true"]:not(.is-full, :disabled) { background: var(--booking-accent); color: var(--booking-surface); }
+.booking-calendar-day[aria-pressed="true"].has-bookings:not(.is-full)::after { background: currentColor; }
 .booking-calendar-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; color: var(--booking-muted); font-size: .72rem; line-height: 1.45; }
 .booking-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .booking-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--booking-accent); }

@@ -1,9 +1,26 @@
 html[data-theme="light"] { color-scheme: light; }
 html[data-theme="dark"] { color-scheme: dark; }
 
+/* Shared interaction states for staff, patients and the waiting-room display. */
+:where(button, summary, select, .primary-btn, .secondary-btn, .table-button, .all-appointment-edit-btn) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(button, summary, select, a):focus-visible {
+  outline: 3px solid var(--booking-accent, #138a90);
+  outline-offset: 2px;
+}
+button:disabled, select:disabled { cursor: default; opacity: .55; box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, summary, select, .primary-btn, .secondary-btn, .table-button, .all-appointment-edit-btn) {
+    transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s, transform .12s, filter .15s;
+  }
+  :is(button, .primary-btn, .secondary-btn, .table-button):not(:disabled):active { transform: translateY(1px); }
+}
+
 .theme-switch {
   --theme-stop: 1;
-  --theme-target: 38px;
+  --theme-target: 44px;
   --theme-track: #edf2f5;
   --theme-border: #d5dfe6;
   --theme-icon: #506579;
@@ -46,7 +63,7 @@ html[data-theme="dark"] .theme-switch {
 .theme-switch label {
   position: relative;
   display: grid;
-  min-height: 34px;
+  min-height: 40px;
   place-items: center;
   margin: 0;
   border-radius: 999px;

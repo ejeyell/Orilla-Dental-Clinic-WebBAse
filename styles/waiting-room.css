@@ -31,7 +31,7 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: radial-gradie
 .next-number { margin-left: auto; color: #6ba7a8; font-size: .78rem; font-weight: 800; letter-spacing: .15em; }
 .display-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 24px; color: #7f9fa7; font-size: clamp(.72rem, 1vw, .82rem); }
 .display-footer p { margin: 0; }
-.display-footer button { min-height: 40px; border: 1px solid rgba(207, 234, 237, .24); border-radius: 8px; padding: 8px 13px; background: rgba(255, 255, 255, .06); color: #cde3e6; font: inherit; cursor: pointer; }
+.display-footer button { min-height: 48px; border: 1px solid rgba(207, 234, 237, .35); border-radius: 11px; padding: 10px 18px; background: rgba(255, 255, 255, .08); color: #e2f6fa; font: inherit; font-weight: 650; box-shadow: 0 2px 6px rgb(5 32 45 / 12%); cursor: pointer; }
 .display-footer button:hover { background: rgba(255, 255, 255, .12); }
 .display-footer button:focus-visible { outline: 3px solid #75d8c2; outline-offset: 2px; }
 

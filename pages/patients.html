@@ -67,7 +67,6 @@
                 </div>
                 <div class="patient-directory-list" id="patient-directory-list"></div>
               </section>
-              <section class="workspace-panel patient-section patient-snapshot" id="patient-snapshot" aria-label="Chart summary" hidden></section>
             </div>
             <div id="patient-detail" class="patient-detail"><p class="workspace-panel workspace-empty">Select a patient to view their records.</p></div>
           </div>
@@ -94,7 +93,8 @@
         <label>Record type <select name="kind" class="booking-select"><option value="visit">Completed visit</option><option value="note">General note</option><option value="document">Document</option></select></label>
         <label>Title or service <input name="title" maxlength="140" /></label>
         <label>Date <input name="date" type="date" required /></label>
-        <label>Dentist or clinician <input name="clinician" maxlength="100" /></label>
+        <label>Dentist or clinician <select name="clinicianChoice" class="booking-select"></select></label>
+        <label class="dialog-wide" hidden>Clinician name <input name="clinician" maxlength="100" /></label>
         <label class="dialog-wide">Record notes <textarea name="notes" rows="3" maxlength="5000"></textarea></label>
         <label class="dialog-wide patient-file-picker">Attach files
           <input name="file" type="file" multiple aria-describedby="patient-file-help" />
@@ -117,7 +117,8 @@
         </div>
         <label class="dialog-wide">Procedure <input name="title" required maxlength="140" /></label>
         <label>Procedure date <input name="date" type="date" required /></label>
-        <label>Assigned clinician <input name="clinician" maxlength="100" /></label>
+        <label>Assigned clinician <select name="clinicianChoice" class="booking-select"></select></label>
+        <label class="dialog-wide" hidden>Clinician name <input name="clinician" maxlength="100" /></label>
         <label class="dialog-wide">Instructions for the doctor
           <textarea name="notes" rows="5" maxlength="5000" required aria-describedby="procedure-note-help"></textarea>
           <small id="procedure-note-help">Record the steps, preparations, or reminders the care team should follow.</small>

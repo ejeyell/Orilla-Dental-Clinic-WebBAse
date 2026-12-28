@@ -113,17 +113,32 @@
     catch (error) { /* The record is already in IndexedDB. */ }
   }
 
-  async function readActivity() {
+  async function readActivity(events, patientId) {
     const [profiles, records] = await Promise.all([
       transaction("profiles", "readonly", (store) => store.getAll()),
-      transaction("records", "readonly", (store) => store.getAll()),
+      transaction("records", "readonly", (store) => patientId
+        ? store.index("patient").getAll(patientId) : store.getAll()),
     ]);
     const patients = new Map(profiles.map((profile) => [profile.id, profile]));
-    return records.map((record) => {
+    const { byReference } = createDirectory(profiles);
+    const patient = patients.get(patientId);
+    if (patientId && !patient) return { entries: [], patient: null };
+    const entries = [];
+    for (const event of events) {
+      // Prefer explicit links over demographics, which can change after a visit.
+      const owner = byReference.get(`appointment:${event.appointmentId}`)
+        || byReference.get(`installment:${event.loanId}`)
+        || byReference.get(identity(event.patientName, event.contact));
+      const id = event.patientId || owner?.id;
+      if (!patientId || id === patientId) entries.push({ ...event, patientId: id });
+    }
+    for (const record of records) {
       const patient = patients.get(record.patientId);
       const files = filesFor(record);
-      return {
+      entries.push({
         eventType: "record",
+        recordKind: record.kind,
+        hasFiles: files.length > 0,
         action: record.title,
         category: recordTypes[record.kind] || "Chart entry",
         patientName: patient?.name || "Patient record",
@@ -133,8 +148,22 @@
         details: [record.clinician, record.notes, ...files.map((file) => file.name)].filter(Boolean).join(" · "),
         occurredAt: record.date,
         status: files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} attached` : "Recorded",
+      });
+    }
+    return { entries, patient };
+  }
+
+  async function saveProfile(profile, current) {
+    await transaction("profiles", "readwrite", (store, tx) => {
+      if (!current?.id) return store.add(profile);
+      const stored = store.get(profile.id);
+      stored.onsuccess = () => {
+        if (stored.result && stored.result.updatedAt === current.updatedAt) store.put(profile);
+        else tx.abort();
       };
+      return stored;
     });
+    notifyChange();
   }
 
   async function acceptAttachment(file) {
@@ -162,7 +191,6 @@
     const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "PHP" });
     const search = root.querySelector("#patient-search");
     const directory = root.querySelector("#patient-directory-list");
-    const snapshot = root.querySelector("#patient-snapshot");
     const detail = root.querySelector("#patient-detail");
     const message = root.querySelector("#patients-message");
     const profileForm = document.querySelector("#patient-profile-form");
@@ -221,11 +249,12 @@
       if (!results.length) directory.append(element("p", term ? "No patients match this search." : "No patients added yet.", "workspace-empty"));
       results.forEach((entry) => {
         const row = button("", "patient-directory-item", () => {
+          announce("");
           updateReference(entry);
           selected = entry;
-          renderDirectory();
-          renderDetails();
-          if (matchMedia("(max-width: 800px)").matches) detail.scrollIntoView({ block: "start" });
+          directory.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+          row.setAttribute("aria-pressed", "true");
+          renderDetails(true);
         });
         row.setAttribute("aria-pressed", String(selected?.key === entry.key));
         row.append(element("strong", entry.name), element("span", [entry.id || "Profile pending", entry.contact].filter(Boolean).join(" · ")));
@@ -249,7 +278,7 @@
     }
 
     function openProfileForm(entry = null) {
-      editingProfile = entry;
+      editingProfile = entry ? { ...entry } : null;
       profileForm.reset();
       profileForm.querySelector("h2").textContent = entry?.id ? "Edit patient profile" : "New patient profile";
       for (const field of ["name", "contact", "email", "birthDate", "notes"]) profileForm.elements[field].value = entry?.[field] || "";
@@ -257,6 +286,79 @@
       announce("", false, profileForm.querySelector("[data-dialog-message]"));
       profileForm.closest("dialog").showModal();
       profileForm.elements.name.focus();
+    }
+
+    function roster() {
+      try { return booking.readSettings().dentists.filter((dentist) => dentist.active); }
+      catch (error) { return []; }
+    }
+
+    function clinicianField(entry) {
+      const field = element("label", "Assigned clinician", "patient-clinician");
+      const select = element("select", "", "booking-select");
+      select.id = "patient-clinician";
+      select.setAttribute("aria-describedby", "clinician-help");
+      const choices = roster();
+      select.add(new Option("Unassigned", ""));
+      choices.forEach(({ name, id }) => select.add(new Option(name, id)));
+      if (entry.clinicianId && !choices.some(({ id }) => id === entry.clinicianId)) {
+        const option = new Option(`${entry.clinicianName || "Clinician"} (inactive)`, entry.clinicianId);
+        option.disabled = true;
+        select.add(option);
+      }
+      select.value = entry.clinicianId || "";
+      select.addEventListener("change", async () => {
+        const clinician = roster().find(({ id }) => id === select.value);
+        if (select.value && !clinician) {
+          select.value = entry.clinicianId || "";
+          return announce("That clinician is inactive. Refresh the chart to see the current roster.", true);
+        }
+        const { key, sources, ...profile } = entry;
+        profile.clinicianId = clinician?.id || "";
+        profile.clinicianName = clinician?.name || "";
+        profile.updatedAt = new Date().toISOString();
+        select.disabled = true;
+        try {
+          await saveProfile(profile, entry);
+          Object.assign(entry, profile);
+          if (select.isConnected) {
+            hint.textContent = clinician ? "Saved for new notes and records." : "Assignment cleared.";
+            hint.classList.add("is-saved");
+          }
+        } catch (error) {
+          select.value = entry.clinicianId || "";
+          if (select.isConnected) announce("Could not update this chart. Reopen the profile and try again.", true);
+        } finally { select.disabled = false; }
+      });
+      const hint = element("small", select.selectedOptions[0]?.disabled
+        ? "Choose an active clinician for new entries." : "Saves automatically for new notes and records.", "workspace-muted");
+      hint.id = "clinician-help";
+      hint.setAttribute("role", "status");
+      field.append(select, hint);
+      return field;
+    }
+
+    function setClinicianOptions(form, entry, record = null) {
+      const { clinicianChoice: select, clinician: input } = form.elements;
+      const choices = roster();
+      const name = record ? record.clinician || "" : choices.find(({ id }) => id === entry.clinicianId)?.name || "";
+      select.replaceChildren(new Option("Unassigned", ""));
+      choices.forEach((dentist) => select.add(new Option(dentist.name, dentist.id)));
+      select.add(new Option("Other clinician…", "custom"));
+      select.value = choices.find((dentist) => dentist.name === name)?.id || (name ? "custom" : "");
+      input.value = name;
+      function update() {
+        const custom = select.value === "custom";
+        input.closest("label").hidden = !custom;
+        input.required = custom;
+        if (!custom) input.value = choices.find(({ id }) => id === select.value)?.name || "";
+      }
+      select.onchange = () => {
+        input.value = "";
+        update();
+        if (input.required) input.focus();
+      };
+      update();
     }
 
     function updateFilePicker() {
@@ -277,6 +379,7 @@
       if (!entry.id) return;
       recordPatient = entry;
       entryForm.reset();
+      setClinicianOptions(entryForm, entry);
       autoTitle = "";
       entryForm.elements.kind.value = kind;
       entryForm.elements.date.value = booking.dateKey();
@@ -294,7 +397,8 @@
       editingProcedure = record;
       procedureForm.reset();
       procedureForm.querySelector("h2").textContent = record ? "Edit procedure note" : "Add procedure note";
-      for (const field of ["title", "clinician", "notes"]) procedureForm.elements[field].value = record?.[field] || "";
+      for (const field of ["title", "notes"]) procedureForm.elements[field].value = record?.[field] || "";
+      setClinicianOptions(procedureForm, entry, record);
       procedureForm.elements.date.value = record?.date || booking.dateKey();
       announce("", false, procedureForm.querySelector("[data-dialog-message]"));
       procedureForm.closest("dialog").showModal();
@@ -358,7 +462,7 @@
       return card;
     }
 
-    function manualRecord(record, showFiles = true, allowRemoveRecord = true) {
+    function manualRecord(record, showFiles = true, allowRemoveRecord = true, revealFiles) {
       const row = historyRow(record.title, [formatDate(record.date), record.clinician].filter(Boolean).join(" · "), recordTypes[record.kind]);
       row.dataset.recordId = record.id;
       row.tabIndex = -1;
@@ -371,8 +475,9 @@
       } else if (files.length) {
         row.append(button(`${files.length} attached ${files.length === 1 ? "file" : "files"}`, "table-button", () => {
           const filesSection = detail.querySelector("#patient-files");
-          filesSection.scrollIntoView({ block: "start" });
+          revealFiles(record.id);
           const target = [...filesSection.querySelectorAll("[data-record-id]")].find((item) => item.dataset.recordId === record.id);
+          target?.scrollIntoView({ block: "start" });
           target?.focus({ preventScroll: true });
         }));
       }
@@ -398,6 +503,39 @@
       });
     }
 
+    // Deep links reveal the selected record without loading every older file preview.
+    function showPreview(panel, list, items, render, size = 3) {
+      const remaining = items.slice();
+      const more = button("", "table-button chart-more", () => {
+        const next = appendBatch();
+        next.tabIndex = -1;
+        next.focus();
+      });
+      function updateCount() {
+        more.hidden = !remaining.length;
+        more.textContent = `Show more (${remaining.length} remaining)`;
+      }
+      function appendBatch() {
+        const rows = remaining.splice(0, size).map((item) => render(item));
+        list.append(...rows);
+        updateCount();
+        return rows[0];
+      }
+      function reveal(id) {
+        const index = remaining.findIndex((item) => item.id === id);
+        if (index < 0) return;
+        const [item] = remaining.splice(index, 1);
+        const row = render(item);
+        row.classList.add("linked-record");
+        list.prepend(row);
+        updateCount();
+      }
+      panel.append(list, more);
+      appendBatch();
+      if (openedRecord) reveal(openedRecord);
+      return reveal;
+    }
+
     function procedureSection(entry, records) {
       const panel = element("section", "", "workspace-panel patient-section procedure-notes-section");
       panel.setAttribute("aria-labelledby", "procedure-notes-title");
@@ -412,7 +550,7 @@
       }
 
       const list = element("ul", "", "procedure-note-list");
-      for (const record of records) {
+      showPreview(panel, list, records, (record) => {
         const item = element("li", "", "procedure-note-card");
         item.dataset.recordId = record.id;
         item.tabIndex = -1;
@@ -423,36 +561,44 @@
         actions.append(edit, removeRecordButton(record));
         item.append(element("h4", record.title), element("p", meta, "procedure-note-meta"),
           element("p", record.notes, "procedure-instructions"), actions);
-        list.append(item);
-      }
-      panel.append(list);
+        return item;
+      }, 2);
       return panel;
     }
 
-    function renderSnapshot(visitRows, nextDate, balance, totalFiles) {
-      const title = element("h3", "Chart summary");
+    function renderSnapshot(entry, visitRows, nextDate, balance, totalFiles) {
+      const snapshot = element("section", "", "patient-snapshot");
+      snapshot.id = "patient-snapshot";
+      snapshot.setAttribute("aria-label", "Chart summary");
+      const heading = element("div", "", "workspace-heading-row");
+      heading.append(element("h3", "Chart summary"));
+      if (entry.id) {
+        const historyLink = element("a", "View history", "table-button is-primary chart-history-link");
+        historyLink.href = `history.html?patient=${encodeURIComponent(entry.id)}`;
+        historyLink.dataset.adminRoute = "";
+        heading.append(historyLink);
+      }
       const fields = element("dl", "", "chart-summary-list");
       const latest = visitRows.find((visit) => visit.completed)?.date;
       for (const [label, value] of [
-        ["Last completed visit", latest ? formatDate(latest) : "No completed visits"],
+        ["Last completed visit", latest ? formatDate(latest) : "None yet"],
         ["Next appointment", nextDate ? formatDate(nextDate) : "None scheduled"],
-        ["Outstanding balance", currency.format(balance)],
-        ...(totalFiles == null ? [] : [["Files on this chart", String(totalFiles)]]),
+        ["Balance due", currency.format(balance)],
+        ...(totalFiles == null ? [] : [["Attached files", String(totalFiles)]]),
       ]) {
         const row = element("div");
         row.append(element("dt", label), element("dd", value));
         fields.append(row);
       }
-      snapshot.replaceChildren(title, fields);
-      snapshot.hidden = false;
+      snapshot.append(heading, fields);
+      return snapshot;
     }
 
-    async function renderDetails() {
+    async function renderDetails(scrollToChart = false) {
       const version = ++detailVersion;
       clearPreviews();
       const entry = selected;
       detail.replaceChildren();
-      snapshot.hidden = true;
       if (!entry) {
         detail.append(element("p", "Select a patient to view their records.", "workspace-panel workspace-empty"));
         return;
@@ -461,10 +607,13 @@
       const heading = element("div", "", "workspace-heading-row");
       const title = element("div");
       title.append(element("h2", entry.name), element("p", entry.id ? `Patient ID ${entry.id}` : "Create a profile to assign a patient ID and save records.", "workspace-muted"));
-      heading.append(title, button(entry.id ? "Edit profile" : "Create profile",
+      const actions = element("div", "", "profile-actions");
+      actions.append(button(entry.id ? "Edit profile" : "Create profile",
         entry.id ? "table-button dialog-trigger" : "primary-btn dialog-trigger", () => openProfileForm(entry)));
-      if (entry.id) heading.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)));
+      if (entry.id) actions.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)));
+      heading.append(title, actions);
       profile.append(heading);
+      const info = element("div", "", "patient-profile-info");
       const fields = element("dl", "", "patient-facts");
       for (const [label, value] of [["Phone", entry.contact], ["Email", entry.email], ["Date of birth", entry.birthDate ? formatDate(entry.birthDate) : ""]]) {
         if (!value) continue;
@@ -472,8 +621,9 @@
         field.append(element("dt", label), element("dd", value));
         fields.append(field);
       }
-      if (fields.childElementCount) profile.append(fields);
-      if (entry.notes) profile.append(element("p", entry.notes, "patient-note"));
+      if (fields.childElementCount) info.append(fields);
+      if (entry.id) info.append(clinicianField(entry));
+      if (info.childElementCount) profile.append(info);
       detail.append(profile);
 
       let records = [];
@@ -493,14 +643,14 @@
       payments.classList.add("patient-payments-section");
       const visitRows = [];
       const procedures = [];
-      const files = element("ul", "", "patient-history");
-      const paymentList = element("ul", "", "patient-history");
-      records.sort((a, b) => b.date.localeCompare(a.date)).forEach((record) => {
+      const files = [];
+      const paymentRows = [];
+      records.sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || "").localeCompare(a.updatedAt || "")).forEach((record) => {
         if (record.kind === "procedure") procedures.push(record);
         else if (record.kind === "visit") {
-          visitRows.push({ date: record.date, row: manualRecord(record, false), completed: true });
-          if (filesFor(record).length) files.append(manualRecord(record, true, false));
-        } else files.append(manualRecord(record));
+          visitRows.push({ id: record.id, date: record.date, record, completed: true });
+          if (filesFor(record).length) files.push(record);
+        } else files.push(record);
       });
       const links = new Set([...entry.links, ...entry.sources.flatMap((source) => [source.key, source.identity]), identity(entry.name, entry.contact)].filter(Boolean));
       const today = booking.dateKey();
@@ -518,7 +668,7 @@
         } else if (Number.isFinite(Number(item.amount)) && Number.isFinite(Number(item.paid))) {
           const balance = Math.max(0, Number(item.amount) - Number(item.paid));
           outstanding += balance;
-          paymentList.append(historyRow(item.service || "Installment", `${formatDate(item.date)} · ${currency.format(Number(item.paid))} paid of ${currency.format(Number(item.amount))}`, balance > 0.005 ? `${currency.format(balance)} due` : "Paid in full"));
+          paymentRows.push({ date: item.date || "", row: historyRow(item.service || "Installment", `${formatDate(item.date)} · ${currency.format(Number(item.paid))} paid of ${currency.format(Number(item.amount))}`, balance > 0.005 ? `${currency.format(balance)} due` : "Paid in full") });
         }
       }
       const liveAppointmentIds = new Set(entry.sources.filter((source) => source.kind === "appointment").map((source) => source.item.id));
@@ -526,7 +676,7 @@
       for (const log of window.clinicHistory?.read() || []) {
         if (![identity(log.patientName, log.contact), `appointment:${log.appointmentId}`, `installment:${log.loanId}`].some((key) => links.has(key))) continue;
         if (log.eventType === "payment" && Number.isFinite(Number(log.amount)) && Number(log.amount) !== 0) {
-          paymentList.append(historyRow(log.action, `${formatDate(log.occurredAt.slice(0, 10))} · ${currency.format(Number(log.amount))}`));
+          paymentRows.push({ date: log.occurredAt, row: historyRow(log.action, `${formatDate(booking.dateKey(new Date(log.occurredAt)))} · ${currency.format(Number(log.amount))}`) });
         }
         if (log.action === "Appointment finished" && log.appointmentId && !liveAppointmentIds.has(log.appointmentId) && !recoveredVisits.has(log.appointmentId)) {
           recoveredVisits.add(log.appointmentId);
@@ -534,13 +684,18 @@
           visitRows.push({ date, row: historyRow(log.details || "Appointment", formatDate(date), "Completed"), completed: true });
         }
       }
-      const timeline = element("ul", "", "patient-history");
-      visitRows.sort((a, b) => b.date.localeCompare(a.date)).forEach(({ row }) => timeline.append(row));
-      visits.append(timeline.childElementCount ? timeline : element("p", "No visits or appointments recorded.", "workspace-muted"));
-      attachments.append(files.childElementCount ? files : element("p", "No files or general notes yet.", "workspace-muted"));
-      payments.append(paymentList.childElementCount ? paymentList : element("p", "No installment activity recorded.", "workspace-muted"));
+      const newestFirst = (a, b) => b.date.localeCompare(a.date);
+      const list = () => element("ul", "", "patient-history");
+      const revealFiles = showPreview(attachments, list(), files, (record) => manualRecord(record, true, record.kind !== "visit"));
+      if (!files.length) attachments.append(element("p", "No files or general notes yet.", "workspace-muted"));
+      if (visitRows.length) showPreview(visits, list(), visitRows.sort(newestFirst), (visit) =>
+        visit.row || manualRecord(visit.record, false, true, revealFiles));
+      else visits.append(element("p", "No visits or appointments recorded.", "workspace-muted"));
+      if (paymentRows.length) showPreview(payments, list(), paymentRows.sort(newestFirst), (item) => item.row);
+      else payments.append(element("p", "No installment activity recorded.", "workspace-muted"));
       const fileCount = entry.id ? records.reduce((total, record) => total + filesFor(record).length, 0) : null;
-      renderSnapshot(visitRows, nextDate, outstanding, fileCount);
+      profile.append(renderSnapshot(entry, visitRows, nextDate, outstanding, fileCount));
+      if (entry.notes) profile.append(element("p", entry.notes, "patient-note"));
       const chart = element("div", "", "patient-chart-grid");
       if (entry.id) {
         chart.classList.add("has-profile");
@@ -550,6 +705,10 @@
       if (entry.id) chart.append(attachments);
       chart.append(payments);
       detail.append(chart);
+      if (scrollToChart) {
+        if (detail.getBoundingClientRect().top > directory.getBoundingClientRect().top) detail.scrollIntoView({ block: "start" });
+        else root.scrollTop = 0;
+      }
       if (openedRecord) {
         const target = [...chart.querySelectorAll("[data-record-id]")].find((item) => item.dataset.recordId === openedRecord);
         if (target) {
@@ -560,7 +719,7 @@
       }
     }
 
-    async function refresh() {
+    async function refresh(scrollToChart = false) {
       const version = ++refreshVersion;
       try {
         const profiles = await transaction("profiles", "readonly", (store) => store.getAll());
@@ -574,7 +733,9 @@
         if (reference && !selected) announce("This patient record is unavailable in this browser.", true);
         newPatient.disabled = false;
         renderDirectory();
-        renderDetails();
+        const active = directory.querySelector('[aria-pressed="true"]');
+        if (active) directory.scrollTop = active.offsetTop - directory.offsetTop;
+        renderDetails(scrollToChart && Boolean(reference));
       } catch (error) {
         if (root.isConnected) announce("Patient storage could not be opened in this browser.", true);
       }
@@ -599,7 +760,10 @@
       event.preventDefault();
       const current = editingProfile;
       const fields = new FormData(profileForm);
-      const profile = { id: current?.id || createId("PT"), updatedAt: new Date().toISOString() };
+      const profile = {
+        id: current?.id || createId("PT"), updatedAt: new Date().toISOString(),
+        clinicianId: current?.clinicianId || "", clinicianName: current?.clinicianName || "",
+      };
       for (const name of ["name", "contact", "email", "birthDate", "notes"]) profile[name] = String(fields.get(name)).trim();
       const errorMessage = profileForm.querySelector("[data-dialog-message]");
       if (!profile.name) return announce("Enter the patient’s name.", true, errorMessage);
@@ -607,22 +771,13 @@
       const submit = profileForm.querySelector("[type=submit]");
       submit.disabled = true;
       try {
-        await transaction("profiles", "readwrite", (store, tx) => {
-          if (!current?.id) return store.add(profile);
-          const stored = store.get(profile.id);
-          stored.onsuccess = () => {
-            if (stored.result?.updatedAt === current.updatedAt) store.put(profile);
-            else tx.abort();
-          };
-          return stored;
-        });
+        await saveProfile(profile, current);
         profileForm.closest("dialog").close();
-        notifyChange();
         if (!root.isConnected) return;
         updateReference({ key: `patient:${profile.id}` });
         search.value = "";
         announce("Patient profile saved.");
-        refresh();
+        refresh(true);
       } catch (error) {
         announce(error.name === "ConstraintError" ? "A profile already owns one of these patient references. Search for the existing profile." : "The profile could not be saved. Reopen it if it was edited in another tab.", true, errorMessage);
       } finally { submit.disabled = false; }
@@ -632,7 +787,7 @@
       event.preventDefault();
       if (!recordPatient?.id) return;
       const fields = new FormData(entryForm);
-      const record = { id: createId("REC"), patientId: recordPatient.id };
+      const record = { id: createId("REC"), patientId: recordPatient.id, updatedAt: new Date().toISOString() };
       for (const name of ["kind", "title", "date", "clinician", "notes"]) record[name] = String(fields.get(name)).trim();
       const files = [...fileInput.files];
       if (!record.title && files.length) record.title = files[0].name.replace(/\.[^.]+$/, "").slice(0, 140) || recordTypes[record.kind];
@@ -648,6 +803,7 @@
         notifyChange();
         if (!root.isConnected) return;
         announce(files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} saved to the chart.` : "Patient record saved.");
+        openedRecord = record.id;
         renderDetails();
       } catch (error) {
         announce(error.name === "QuotaExceededError" ? "This browser does not have enough storage for the attachment." : error.message || "The record could not be saved.", true, errorMessage);
@@ -703,7 +859,7 @@
     window.addEventListener("storage", (event) => {
       if (root.isConnected && [changeKey, installmentKey, booking.appointmentKey, booking.settingsKey, "orilla-dental-history-v1"].includes(event.key)) refresh();
     });
-    refresh();
+    refresh(true);
   }
 
   window.clinicPatients = { mount, readActivity, changeKey };

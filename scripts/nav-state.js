@@ -47,9 +47,11 @@
     requests: '<path d="M4 5.5h16v13H4z"/><path d="m4.5 7 7.5 6 7.5-6M8 3.5v2m8-2v2"/>',
     prices: '<path d="m20 13-7 7-10-10V3h7z"/><circle cx="7.5" cy="7.5" r="1"/>',
     customers: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20v-1.4a5.5 5.5 0 0 1 11 0V20zM16 5.3a3.2 3.2 0 0 1 0 6.1m1 3.1a5.5 5.5 0 0 1 3.5 5.1V20h-3"/>',
+    installments: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M3 10h18M6 15h4"/>',
+    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
     history: '<path d="M3.5 11a8.5 8.5 0 1 1 1.8 5.8"/><path d="M3.5 5.5V11h5.5M12 7v5l3.5 2"/>',
-    controls: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--panel-bg, #fff)"/><circle cx="15" cy="12" r="2" fill="var(--panel-bg, #fff)"/><circle cx="8" cy="18" r="2" fill="var(--panel-bg, #fff)"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1.9-1.1 1.9-1.4-.5a7.8 7.8 0 0 1-1.6.9l-.3 1.5h-2.2l-.3-1.5a7.8 7.8 0 0 1-1.7-.9l-1.3.5-1.1-1.9 1.1-.9a7 7 0 0 1 0-1.9l-1.1-.9 1.1-1.9 1.4.5a7.8 7.8 0 0 1 1.6-.9l.3-1.5h2.2l.3 1.5a7.8 7.8 0 0 1 1.7.9l1.3-.5 1.1 1.9-1.1.9a7 7 0 0 1-.1 1.8Z" transform="translate(-1.5 -1.5)"/>',
+    controls: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-2-13 5 2.5-5 2.5z"/>',
+    settings: '<path d="M3 6h2m4 0h12M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="7" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>',
     clinic: '<path d="M3.5 8h17v12h-17zM8 8V5h8v3M3.5 12h17M10 12v2h4v-2"/>',
     system: '<circle cx="12" cy="12" r="3"/><path d="M19 13.5a7.5 7.5 0 0 0 0-3l1.5-1.2-1.8-3.1-1.8.7a7.5 7.5 0 0 0-2.6-1.5L14 3.5h-4l-.3 1.9A7.5 7.5 0 0 0 7 6.9l-1.8-.7-1.8 3.1L5 10.5a7.5 7.5 0 0 0 0 3l-1.5 1.2 1.8 3.1 1.8-.7a7.5 7.5 0 0 0 2.6 1.5l.3 1.9h4l.3-1.9a7.5 7.5 0 0 0 2.6-1.5l1.8.7 1.8-3.1z"/>',
     logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M14 8l4 4-4 4m4-4H8"/>',
@@ -78,6 +80,63 @@
     label.className = "nav-label";
     label.textContent = button.textContent.trim();
     button.replaceChildren(createIcon(iconMarkup.logout), label);
+  });
+
+  const linkIcons = {
+    "index.html": "appointments", "all-appointments.html": "allAppointments", "requests.html": "requests",
+    "price-offer.html": "prices", "loan-customers.html": "installments", "patients.html": "customers",
+    "history.html": "history", "controls.html": "controls", "settings.html": "settings",
+  };
+  const menu = document.querySelector(".nav-menu");
+  const sidebar = menu.closest(".sidebar");
+  menu.querySelectorAll("a.nav-item").forEach((link) => {
+    const icon = linkIcons[link.getAttribute("href")];
+    if (icon) link.prepend(createIcon(iconMarkup[icon]));
+  });
+
+  const compact = matchMedia("(max-width: 760px)");
+  const toggleMenu = document.createElement("button");
+  toggleMenu.className = "nav-toggle";
+  toggleMenu.type = "button";
+  toggleMenu.append(createIcon(iconMarkup.menu), "Menu");
+  menu.id = "clinic-navigation";
+  toggleMenu.setAttribute("aria-controls", menu.id);
+  sidebar.querySelector(".brand-block").append(toggleMenu);
+  sidebar.classList.add("has-menu");
+  function setMenu(open, restoreFocus = false) {
+    toggleMenu.setAttribute("aria-expanded", String(open));
+    menu.hidden = compact.matches && !open;
+    if (restoreFocus && compact.matches) toggleMenu.focus();
+  }
+  setMenu(false);
+  compact.addEventListener("change", () => setMenu(false, menu.contains(document.activeElement)));
+  toggleMenu.addEventListener("click", () => setMenu(menu.hidden));
+  for (const type of ["pointerdown", "focusin"]) {
+    document.addEventListener(type, (event) => {
+      if (compact.matches && !menu.hidden && !sidebar.contains(event.target)) setMenu(false);
+    });
+  }
+  sidebar.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const group = event.target.closest(".nav-group");
+    if (event.key === "Escape" && compact.matches) {
+      setMenu(false, true);
+    } else if (group && ["ArrowLeft", "Escape"].includes(event.key)) {
+      group.open = false;
+      group.querySelector("summary").focus();
+    } else if (group && event.key === "ArrowRight") {
+      group.open = true;
+      group.querySelector("a")?.focus();
+    } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+      if (menu.hidden) setMenu(true);
+      const items = [...menu.querySelectorAll("summary, .nav-group[open] a, .logout-nav")];
+      const index = items.indexOf(event.target);
+      const last = items.length - 1;
+      const target = event.key === "Home" ? 0 : event.key === "End" ? last
+        : event.key === "ArrowUp" ? (index <= 0 ? last : index - 1) : (index + 1) % items.length;
+      items[target].focus();
+    } else return;
+    event.preventDefault();
   });
 
   let pageEvents = null;
@@ -153,6 +212,7 @@
       });
 
       updateNavigation(url);
+      setMenu(false);
       runPageScripts(parsedPage);
       window.clinicTheme?.mount(pageMain);
       pageMain.scrollTo(0, 0);
@@ -174,6 +234,7 @@
 
     const url = new URL(link.href, window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.endsWith(".html")) return;
+    if (compact.matches && menu.contains(link)) setMenu(false, true);
     if (url.pathname === window.location.pathname && url.search === window.location.search) {
       event.preventDefault();
       return;

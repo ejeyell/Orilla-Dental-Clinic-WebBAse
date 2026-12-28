@@ -204,7 +204,16 @@ html[data-theme="dark"] .request-form-message.is-error { background: #382323; co
 .request-form-message.is-success { background: #edf8f5; color: #225b58; }
 .request-form-message.is-error { background: #fff0ef; color: #9d3830; }
 .request-submit { min-height: 46px; border: 0; border-radius: 9px; background: #087b78; color: #fff; font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; }
-.request-submit:hover { background: #066b68; }
+.request-submit, .status-lookup-form button {
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 11px;
+  background: linear-gradient(165deg, #087b78, #066660);
+  box-shadow: 0 2px 5px rgb(6 99 95 / 18%);
+  line-height: 1.35;
+}
+.request-submit:hover, .status-lookup-form button:hover { filter: brightness(.93); box-shadow: 0 4px 10px rgb(6 99 95 / 22%); }
+.request-submit:focus-visible, .status-lookup-form button:focus-visible { outline: 3px solid #30afa4; }
 @media (max-width: 520px) {
   .request-form { padding: 16px 14px 20px; }
   .request-form-row { grid-template-columns: 1fr; gap: 9px; }
