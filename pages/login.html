@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin Login | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
   </head>
@@ -31,25 +32,27 @@
           <small>D E N T I S T</small>
         </div>
 
-        <form class="login-form" id="login-form" method="post">
-          <h1>Admin Login</h1>
-          <p>Sign in to manage clinic appointments.</p>
+        <div class="login-main">
+          <form class="login-form" id="login-form" method="post">
+            <h1>Admin Login</h1>
+            <p>Sign in to manage clinic appointments.</p>
 
-          <label for="admin-user">User</label>
-          <input id="admin-user" name="username" type="text" autocomplete="username" required />
+            <label for="admin-user">User</label>
+            <input id="admin-user" name="username" type="text" autocomplete="username" required />
 
-          <label for="admin-password">Password</label>
-          <input id="admin-password" name="password" type="password" autocomplete="current-password" required />
+            <label for="admin-password">Password</label>
+            <input id="admin-password" name="password" type="password" autocomplete="current-password" required />
 
-          <label for="confirm-admin-password" hidden>Confirm password</label>
-          <input id="confirm-admin-password" name="confirmPassword" type="password" autocomplete="new-password" disabled hidden />
+            <label for="confirm-admin-password" hidden>Confirm password</label>
+            <input id="confirm-admin-password" name="confirmPassword" type="password" autocomplete="new-password" disabled hidden />
 
-          <p class="login-error" id="login-error" role="alert" hidden>Incorrect username or password.</p>
+            <p class="login-error" id="login-error" role="alert" hidden>Incorrect username or password.</p>
 
-          <button class="login-submit" type="submit">Continue</button>
-          <p class="demo-login-note">Admin username <strong>admin</strong></p>
-          <p class="login-security-note">Demo only: this browser-based login does not securely protect real patient information.</p>
-        </form>
+            <button class="login-submit" type="submit">Continue</button>
+            <p class="demo-login-note">Admin username <strong>admin</strong></p>
+            <p class="login-security-note">Demo only: this browser-based login does not securely protect real patient information.</p>
+          </form>
+        </div>
       </section>
     </main>
 

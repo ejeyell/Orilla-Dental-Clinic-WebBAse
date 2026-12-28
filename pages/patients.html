@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Patient Records | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
+    <script src="../scripts/auth.js"></script>
+    <script src="../scripts/history-log.js"></script>
+    <link rel="stylesheet" href="../styles/styles.css" />
+    <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
+    <script src="../scripts/nav-state.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="dashboard">
+        <aside class="sidebar">
+          <div class="brand-block">
+            <img class="brand-mark" src="../asset/image/icon/dental-icon.png" alt="" />
+            <div class="brand-name"><span class="brand-text">ORILLA DENTAL</span><span class="brand-sub">CLINIC</span></div>
+            <div class="doctor-name">Dr. Raul A. Orilla</div>
+          </div>
+          <nav class="nav-menu" aria-label="Sidebar navigation">
+            <details class="nav-group">
+              <summary class="nav-group-title">Appointments</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="index.html">Today's Appointments</a>
+                <a class="nav-item" href="all-appointments.html">All Appointments</a>
+                <a class="nav-item request-nav-item" href="requests.html">Online Requests <span class="nav-count" data-pending-request-count hidden>0</span></a>
+              </div>
+            </details>
+            <details class="nav-group" open>
+              <summary class="nav-group-title">Clinic Management</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item active" href="patients.html" aria-current="page">Patient Records</a>
+                <a class="nav-item" href="history.html">History</a>
+              </div>
+            </details>
+            <details class="nav-group">
+              <summary class="nav-group-title">System</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="controls.html">Controls</a>
+                <a class="nav-item" href="settings.html">Settings</a>
+              </div>
+            </details>
+            <div class="nav-footer"><button class="nav-item logout-nav" type="button" data-logout>Log out</button></div>
+          </nav>
+        </aside>
+
+        <main class="main-panel clinic-workspace patients-main">
+          <header class="workspace-header">
+            <div><h1>Patient Records</h1><p>Find profiles, visits, installments, and attachments saved in this browser.</p></div>
+            <button class="primary-btn" id="new-patient" type="button">New patient</button>
+          </header>
+          <p class="booking-feedback" id="patients-message" role="status" hidden></p>
+          <div class="patient-workspace">
+            <section class="workspace-panel patient-directory" aria-labelledby="patient-directory-heading">
+              <div class="workspace-card-heading">
+                <h2 id="patient-directory-heading">Patient directory</h2>
+                <label class="workspace-field">Search patients <input id="patient-search" type="search" placeholder="Name, phone, or patient ID" autocomplete="off" /></label>
+              </div>
+              <div class="patient-directory-list" id="patient-directory-list"></div>
+            </section>
+            <div id="patient-detail" class="patient-detail"><p class="workspace-panel workspace-empty">Select a patient to view their records.</p></div>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <dialog class="appointment-dialog patient-dialog" id="patient-profile-dialog" aria-labelledby="patient-profile-heading">
+      <form id="patient-profile-form" method="post">
+        <div class="dialog-heading"><h2 id="patient-profile-heading">New patient</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close patient form">×</button></div>
+        <label>Full name <input name="name" required maxlength="100" autocomplete="name" /></label>
+        <label>Phone number <input name="contact" type="tel" maxlength="30" autocomplete="tel" /></label>
+        <label>Email <input name="email" type="email" maxlength="150" autocomplete="email" /></label>
+        <label>Date of birth <input name="birthDate" type="date" autocomplete="bday" /></label>
+        <label>Profile notes <textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+        <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
+        <div class="dialog-actions"><button class="cancel-btn" type="button" data-close-dialog>Cancel</button><button class="primary-btn" type="submit">Save profile</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="appointment-dialog patient-dialog" id="patient-entry-dialog" aria-labelledby="patient-entry-heading">
+      <form id="patient-entry-form" method="post">
+        <div class="dialog-heading"><h2 id="patient-entry-heading">Add a record</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close record form">×</button></div>
+        <label>Record type <select name="kind" class="booking-select"><option value="visit">Completed visit</option><option value="xray">X-ray</option><option value="note">Note</option><option value="document">Document</option></select></label>
+        <label>Title or service <input name="title" required maxlength="140" /></label>
+        <label>Date <input name="date" type="date" required /></label>
+        <label>Dentist or clinician <input name="clinician" maxlength="100" /></label>
+        <label>Record notes <textarea name="notes" rows="3" maxlength="5000"></textarea></label>
+        <label>Attachment
+          <input name="file" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" />
+          <small>JPG, PNG, WebP, or PDF. Up to 25 MB.</small>
+        </label>
+        <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
+        <div class="dialog-actions"><button class="cancel-btn" type="button" data-close-dialog>Cancel</button><button class="primary-btn" type="submit">Save record</button></div>
+      </form>
+    </dialog>
+
+    <script>window.clinicPatients.mount();</script>
+  </body>
+</html>

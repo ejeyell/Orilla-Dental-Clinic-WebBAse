@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Appointment Request Form | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <link rel="stylesheet" href="customer.css" />
     <link rel="stylesheet" href="../styles/booking.css" />
     <script src="../scripts/booking.js"></script>
@@ -101,14 +102,7 @@
       requestedTime.addEventListener("input", () => refreshAvailability());
       window.addEventListener("storage", (event) => {
         if (event.key === booking.appointmentKey || event.key === booking.settingsKey) refreshAvailability();
-        if (event.key === "orilla-dental-theme") applyTheme();
       });
-
-      function applyTheme() {
-        try { document.documentElement.dataset.theme = localStorage.getItem("orilla-dental-theme") || "light"; }
-        catch (error) { /* Keep the default theme. */ }
-      }
-      applyTheme();
 
       if (window.parent !== window && window.ResizeObserver) {
         const parentOrigin = location.protocol === "file:" ? "*" : location.origin;

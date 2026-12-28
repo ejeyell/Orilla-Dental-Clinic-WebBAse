@@ -143,7 +143,9 @@
 
       if (addHistory) window.history.pushState({}, "", url.href);
       document.title = parsedPage.title;
-      currentMain.replaceWith(document.importNode(nextMain, true));
+      const pageMain = document.importNode(nextMain, true);
+      currentMain.dispatchEvent(new Event("clinic:page-leave"));
+      currentMain.replaceWith(pageMain);
 
       document.querySelectorAll("body > dialog").forEach((dialog) => dialog.remove());
       parsedPage.querySelectorAll("body > dialog").forEach((dialog) => {
@@ -152,7 +154,8 @@
 
       updateNavigation(url);
       runPageScripts(parsedPage);
-      document.querySelector(".main-panel")?.scrollTo(0, 0);
+      window.clinicTheme?.mount(pageMain);
+      pageMain.scrollTo(0, 0);
       return true;
     } catch (error) {
       if (error.name === "AbortError") return false;
@@ -166,7 +169,7 @@
 
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = event.target.closest(".nav-menu a.nav-item[href]");
+    const link = event.target.closest(".nav-menu a.nav-item[href], a[data-admin-route][href]");
     if (!link || link.target || link.hasAttribute("download")) return;
 
     const url = new URL(link.href, window.location.href);

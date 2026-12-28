@@ -4,9 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Settings | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
+    <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
     <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
     <script src="../scripts/nav-state.js" defer></script>
   </head>
   <body>
@@ -34,8 +38,9 @@
             <details class="nav-group">
               <summary class="nav-group-title">Clinic Management</summary>
               <div class="nav-group-items">
-                <a class="nav-item" href="price-offer.html">Price Offer</a>
-                <a class="nav-item" href="loan-customers.html">Loan Customer</a>
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
                 <a class="nav-item" href="history.html">History</a>
               </div>
             </details>
@@ -98,16 +103,12 @@
                 <div class="accessibility-heading">
                   <div>
                     <h2 id="appearance-heading">Appearance</h2>
-                    <p class="settings-note">Choose the display theme for this device. It also applies to the customer appointment page.</p>
+                    <p class="settings-note">The theme applies across the clinic pages in this browser. Default follows your device’s appearance.</p>
                   </div>
-                  <img class="appearance-icon" src="../customer-page/theme-toggle-icon.svg" alt="" />
                 </div>
-                <div class="theme-options" role="group" aria-label="Color theme">
-                  <button type="button" class="theme-option" data-theme-option="light" aria-pressed="false">Light</button>
-                  <button type="button" class="theme-option" data-theme-option="dark" aria-pressed="false">Dark</button>
-                </div>
+                <div data-theme-switch></div>
               </section>
-                </div>
+            </div>
 
             <div class="settings-column">
               <section class="settings-card booking-settings-card" aria-labelledby="booking-settings-heading">
@@ -149,214 +150,197 @@
                   <button class="primary-btn" type="submit">Change password</button>
                 </form>
               </section>
-                </div>
-              </div>
-
-              <p class="settings-security-note">Prototype only: this browser-based password is stored locally and is not secure protection for real patient information.</p>
-            </main>
+            </div>
           </div>
-        </div>
 
-        <script>
-          const themeKey = "orilla-dental-theme";
-          const textSizeOptions = [...document.querySelectorAll("[data-text-size-option]")];
-          const textSizeSlider = document.querySelector("#text-size-slider");
-          const textSizeValue = document.querySelector("#text-size-value");
-          const textSizePreview = document.querySelector(".text-size-preview");
-          const themeOptions = [...document.querySelectorAll("[data-theme-option]")];
-          const form = document.querySelector("#password-form");
-          const message = document.querySelector("#password-message");
+          <p class="settings-security-note">Prototype only: this browser-based password is stored locally and is not secure protection for real patient information.</p>
+        </main>
+      </div>
+    </div>
 
-          let appliedScale = adminTextSize.normalize(parseFloat(document.documentElement.style.getPropertyValue("--ui-text-scale")));
-          function previewTextSize(size) {
-            const scale = adminTextSize.normalize(size);
-            textSizeSlider.value = String(scale);
-            textSizeValue.value = `${scale}%`;
-            textSizePreview.style.setProperty("--text-preview-ratio", String(scale / appliedScale));
-            textSizeOptions.forEach((option) => {
-              option.setAttribute("aria-pressed", String(adminTextSize.presets[option.dataset.textSizeOption] === scale));
-            });
+    <script>
+      const textSizeOptions = [...document.querySelectorAll("[data-text-size-option]")];
+      const textSizeSlider = document.querySelector("#text-size-slider");
+      const textSizeValue = document.querySelector("#text-size-value");
+      const textSizePreview = document.querySelector(".text-size-preview");
+      const form = document.querySelector("#password-form");
+      const message = document.querySelector("#password-message");
+
+      let appliedScale = adminTextSize.normalize(parseFloat(document.documentElement.style.getPropertyValue("--ui-text-scale")));
+      function previewTextSize(size) {
+        const scale = adminTextSize.normalize(size);
+        textSizeSlider.value = String(scale);
+        textSizeValue.value = `${scale}%`;
+        textSizePreview.style.setProperty("--text-preview-ratio", String(scale / appliedScale));
+        textSizeOptions.forEach((option) => {
+          option.setAttribute("aria-pressed", String(adminTextSize.presets[option.dataset.textSizeOption] === scale));
+        });
+      }
+
+      function setTextSize(size) {
+        appliedScale = adminTextSize.normalize(size);
+        try { adminTextSize.apply(appliedScale, true); }
+        catch (error) {
+          console.warn("Could not save the text size preference:", error);
+        }
+        previewTextSize(appliedScale);
+      }
+
+      textSizeOptions.forEach((option) => {
+        option.addEventListener("click", () => setTextSize(option.dataset.textSizeOption));
+      });
+      textSizeSlider.addEventListener("input", () => previewTextSize(textSizeSlider.value));
+      textSizeSlider.addEventListener("change", () => setTextSize(textSizeSlider.value));
+      previewTextSize(appliedScale);
+      const booking = window.clinicBooking;
+      const capacityForm = document.querySelector("#capacity-form");
+      const dentistForm = document.querySelector("#dentist-form");
+      const dentistList = document.querySelector("#dentist-list");
+      const bookingMessage = document.querySelector("#booking-settings-message");
+
+      function showBookingMessage(text, isError = false) {
+        bookingMessage.textContent = text;
+        bookingMessage.hidden = !text;
+        bookingMessage.classList.toggle("is-error", isError);
+      }
+
+      function renderBookingSettings(settings = booking.readSettings()) {
+        capacityForm.elements.dailyLimit.value = settings.dailyLimit;
+        dentistList.replaceChildren();
+        settings.dentists.forEach((dentist) => {
+          const item = document.createElement("li");
+          const details = document.createElement("div");
+          const name = document.createElement("strong");
+          name.textContent = dentist.name;
+          const status = document.createElement("span");
+          status.textContent = dentist.active ? "Available for bookings" : "Inactive";
+          details.append(name, status);
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "cancel-btn";
+          button.dataset.dentistId = dentist.id;
+          button.textContent = dentist.active ? "Deactivate" : "Activate";
+          button.setAttribute("aria-label", `${button.textContent} ${dentist.name}`);
+          item.append(details, button);
+          dentistList.append(item);
+        });
+      }
+
+      async function saveBookingSettings(change, success, trigger) {
+        trigger.disabled = true;
+        try {
+          const settings = await booking.updateSettings(change);
+          renderBookingSettings(settings);
+          showBookingMessage(success);
+          return true;
+        } catch (error) {
+          showBookingMessage(error.message || "The booking settings could not be saved.", true);
+          return false;
+        } finally {
+          trigger.disabled = false;
+        }
+      }
+
+      capacityForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const limit = capacityForm.elements.dailyLimit.valueAsNumber;
+        const button = event.submitter || capacityForm.querySelector("[type=submit]");
+        saveBookingSettings((settings) => { settings.dailyLimit = limit; }, "Daily booking limit saved.", button);
+      });
+
+      dentistForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const name = dentistForm.elements.dentistName.value.trim();
+        if (!name) {
+          showBookingMessage("Enter the dentist’s name.", true);
+          return;
+        }
+        const button = event.submitter || dentistForm.querySelector("[type=submit]");
+        const saved = await saveBookingSettings((settings) => {
+          if (settings.dentists.some((dentist) => dentist.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+            throw new Error("That dentist is already on the roster.");
           }
+          const id = globalThis.crypto?.randomUUID?.() || `dentist-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+          settings.dentists.push({ id, name, active: true });
+        }, `${name} added to the roster.`, button);
+        if (saved) dentistForm.reset();
+      });
 
-          function setTextSize(size) {
-            appliedScale = adminTextSize.normalize(size);
-            try { adminTextSize.apply(appliedScale, true); }
-            catch (error) {
-              console.warn("Could not save the text size preference:", error);
-            }
-            previewTextSize(appliedScale);
+      dentistList.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-dentist-id]");
+        if (!button) return;
+        saveBookingSettings((settings) => {
+          const dentist = settings.dentists.find((item) => item.id === button.dataset.dentistId);
+          if (dentist.active && settings.dentists.filter((item) => item.active).length === 1) {
+            throw new Error("Keep at least one dentist active for booking.");
           }
+          dentist.active = !dentist.active;
+        }, "Dentist availability updated.", button);
+      });
 
-          textSizeOptions.forEach((option) => {
-            option.addEventListener("click", () => setTextSize(option.dataset.textSizeOption));
-          });
-          textSizeSlider.addEventListener("input", () => previewTextSize(textSizeSlider.value));
-          textSizeSlider.addEventListener("change", () => setTextSize(textSizeSlider.value));
+      try { renderBookingSettings(); }
+      catch (error) { showBookingMessage("Booking settings could not be loaded in this browser.", true); }
+      window.addEventListener("storage", (event) => {
+        if (!capacityForm.isConnected) return;
+        if (event.key === booking.settingsKey) renderBookingSettings();
+        if (event.key === globalTextSizeStorageKey) {
+          appliedScale = adminTextSize.normalize(event.newValue);
           previewTextSize(appliedScale);
-          function setTheme(theme, save = true) {
-            const selectedTheme = theme === "dark" ? "dark" : "light";
-            document.documentElement.dataset.theme = selectedTheme;
-            themeOptions.forEach((option) => {
-              option.setAttribute("aria-pressed", String(option.dataset.themeOption === selectedTheme));
-            });
-            if (save) {
-              try { localStorage.setItem(themeKey, selectedTheme); }
-              catch (error) { console.warn("Could not save the appearance preference:", error); }
-            }
-          }
-          themeOptions.forEach((option) => option.addEventListener("click", () => setTheme(option.dataset.themeOption)));
-          let savedTheme = "light";
-          try { savedTheme = localStorage.getItem(themeKey) || "light"; } catch (error) { /* Keep the default theme. */ }
-          setTheme(document.documentElement.dataset.theme || savedTheme, false);
-          const booking = window.clinicBooking;
-          const capacityForm = document.querySelector("#capacity-form");
-          const dentistForm = document.querySelector("#dentist-form");
-          const dentistList = document.querySelector("#dentist-list");
-          const bookingMessage = document.querySelector("#booking-settings-message");
+        }
+      });
 
-          function showBookingMessage(text, isError = false) {
-            bookingMessage.textContent = text;
-            bookingMessage.hidden = !text;
-            bookingMessage.classList.toggle("is-error", isError);
-          }
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const currentPassword = form.elements.currentPassword.value;
+        const newPassword = form.elements.newPassword.value;
+        const confirmPassword = form.elements.confirmPassword.value;
+        message.hidden = false;
+        message.classList.remove("is-success");
+        message.classList.add("is-error");
 
-          function renderBookingSettings(settings = booking.readSettings()) {
-            capacityForm.elements.dailyLimit.value = settings.dailyLimit;
-            dentistList.replaceChildren();
-            settings.dentists.forEach((dentist) => {
-              const item = document.createElement("li");
-              const details = document.createElement("div");
-              const name = document.createElement("strong");
-              name.textContent = dentist.name;
-              const status = document.createElement("span");
-              status.textContent = dentist.active ? "Available for bookings" : "Inactive";
-              details.append(name, status);
-              const button = document.createElement("button");
-              button.type = "button";
-              button.className = "cancel-btn";
-              button.dataset.dentistId = dentist.id;
-              button.textContent = dentist.active ? "Deactivate" : "Activate";
-              button.setAttribute("aria-label", `${button.textContent} ${dentist.name}`);
-              item.append(details, button);
-              dentistList.append(item);
-            });
-          }
+        let savedPassword;
+        try {
+      savedPassword = localStorage.getItem(adminPasswordKey);
+        } catch (error) {
+          console.error("Could not read the saved admin password:", error);
+          message.textContent = "Unable to read the current password in this browser.";
+          return;
+        }
 
-          async function saveBookingSettings(change, success, trigger) {
-            trigger.disabled = true;
-            try {
-              const settings = await booking.updateSettings(change);
-              renderBookingSettings(settings);
-              showBookingMessage(success);
-              return true;
-            } catch (error) {
-              showBookingMessage(error.message || "The booking settings could not be saved.", true);
-              return false;
-            } finally {
-              trigger.disabled = false;
-            }
-          }
+        if (currentPassword !== savedPassword) {
+          message.textContent = "The current password is incorrect.";
+          form.elements.currentPassword.focus();
+          return;
+        }
+        if (newPassword.length < 8) {
+          message.textContent = "The new password must be at least 8 characters.";
+          form.elements.newPassword.focus();
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          message.textContent = "The new password and confirmation do not match.";
+          form.elements.confirmPassword.focus();
+          return;
+        }
+        if (newPassword === currentPassword) {
+          message.textContent = "Choose a password different from the current password.";
+          form.elements.newPassword.focus();
+          return;
+        }
 
-          capacityForm.addEventListener("submit", (event) => {
-            event.preventDefault();
-            const limit = capacityForm.elements.dailyLimit.valueAsNumber;
-            const button = event.submitter || capacityForm.querySelector("[type=submit]");
-            saveBookingSettings((settings) => { settings.dailyLimit = limit; }, "Daily booking limit saved.", button);
-          });
+        try {
+      localStorage.setItem(adminPasswordKey, newPassword);
+        } catch (error) {
+          console.error("Could not save the new admin password:", error);
+          message.textContent = "The new password could not be saved in this browser.";
+          return;
+        }
 
-          dentistForm.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            const name = dentistForm.elements.dentistName.value.trim();
-            if (!name) {
-              showBookingMessage("Enter the dentist’s name.", true);
-              return;
-            }
-            const button = event.submitter || dentistForm.querySelector("[type=submit]");
-            const saved = await saveBookingSettings((settings) => {
-              if (settings.dentists.some((dentist) => dentist.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-                throw new Error("That dentist is already on the roster.");
-              }
-              const id = globalThis.crypto?.randomUUID?.() || `dentist-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-              settings.dentists.push({ id, name, active: true });
-            }, `${name} added to the roster.`, button);
-            if (saved) dentistForm.reset();
-          });
-
-          dentistList.addEventListener("click", (event) => {
-            const button = event.target.closest("[data-dentist-id]");
-            if (!button) return;
-            saveBookingSettings((settings) => {
-              const dentist = settings.dentists.find((item) => item.id === button.dataset.dentistId);
-              if (dentist.active && settings.dentists.filter((item) => item.active).length === 1) {
-                throw new Error("Keep at least one dentist active for booking.");
-              }
-              dentist.active = !dentist.active;
-            }, "Dentist availability updated.", button);
-          });
-
-          try { renderBookingSettings(); }
-          catch (error) { showBookingMessage("Booking settings could not be loaded in this browser.", true); }
-          window.addEventListener("storage", (event) => {
-            if (!capacityForm.isConnected) return;
-            if (event.key === booking.settingsKey) renderBookingSettings();
-            if (event.key === globalTextSizeStorageKey) {
-              appliedScale = adminTextSize.normalize(event.newValue);
-              previewTextSize(appliedScale);
-            }
-          });
-
-          form.addEventListener("submit", (event) => {
-            event.preventDefault();
-            const currentPassword = form.elements.currentPassword.value;
-            const newPassword = form.elements.newPassword.value;
-            const confirmPassword = form.elements.confirmPassword.value;
-            message.hidden = false;
-            message.classList.remove("is-success");
-            message.classList.add("is-error");
-
-            let savedPassword;
-            try {
-          savedPassword = localStorage.getItem(adminPasswordKey);
-            } catch (error) {
-              console.error("Could not read the saved admin password:", error);
-              message.textContent = "Unable to read the current password in this browser.";
-              return;
-            }
-
-            if (currentPassword !== savedPassword) {
-              message.textContent = "The current password is incorrect.";
-              form.elements.currentPassword.focus();
-              return;
-            }
-            if (newPassword.length < 8) {
-              message.textContent = "The new password must be at least 8 characters.";
-              form.elements.newPassword.focus();
-              return;
-            }
-            if (newPassword !== confirmPassword) {
-              message.textContent = "The new password and confirmation do not match.";
-              form.elements.confirmPassword.focus();
-              return;
-            }
-            if (newPassword === currentPassword) {
-              message.textContent = "Choose a password different from the current password.";
-              form.elements.newPassword.focus();
-              return;
-            }
-
-            try {
-          localStorage.setItem(adminPasswordKey, newPassword);
-            } catch (error) {
-              console.error("Could not save the new admin password:", error);
-              message.textContent = "The new password could not be saved in this browser.";
-              return;
-            }
-
-            message.textContent = "Password changed. Use the new password the next time you sign in.";
-            message.classList.remove("is-error");
-            message.classList.add("is-success");
-            form.reset();
-          });
-        </script>
-      </body>
-    </html>
+        message.textContent = "Password changed. Use the new password the next time you sign in.";
+        message.classList.remove("is-error");
+        message.classList.add("is-success");
+        form.reset();
+      });
+    </script>
+  </body>
+</html>

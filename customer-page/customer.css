@@ -1,3 +1,5 @@
+@import url("../styles/theme.css");
+
 :root {
   color-scheme: light;
   font-family: Inter, "Segoe UI", Tahoma, sans-serif;
@@ -30,11 +32,6 @@ a { color: #087b78; }
   background: rgba(255, 255, 255, .84);
 }
 
-.header-actions { display: flex; align-items: center; gap: 16px; }
-.theme-toggle { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1px solid #d7e8e5; border-radius: 12px; background: #fff; cursor: pointer; transition: background .15s ease, transform .15s ease; }
-.theme-toggle img { display: block; width: 32px; height: 32px; }
-.theme-toggle:hover { background: #eff8f6; transform: translateY(-1px); }
-.theme-toggle:focus-visible { outline: 3px solid rgba(8, 123, 120, .32); outline-offset: 2px; }
 .clinic-brand { display: inline-flex; align-items: center; gap: 11px; color: inherit; text-decoration: none; }
 .brand-mark { flex: 0 0 42px; width: 42px; height: 42px; margin: 0; display: flex; align-items: center; justify-content: center; position: relative; border: 2px solid #0a6dbc; border-radius: 50%; background: #f5f9ff; box-shadow: inset 0 0 0 2px rgba(6, 89, 158, .2); }
 .brand-mark { display: block; border: 0; background: transparent; box-shadow: none; }
@@ -167,9 +164,6 @@ html[data-theme="dark"] .request-note strong { color: #e1f5f1; }
 html[data-theme="dark"] .note-icon { background: #24534f; color: #b1e3d8; }
 html[data-theme="dark"] .form-card { border-color: #2c3b44; background: #18232b; box-shadow: 0 18px 55px rgba(0, 0, 0, .2); }
 html[data-theme="dark"] .form-card-heading { border-color: #2b3a42; }
-html[data-theme="dark"] .theme-toggle { border-color: #38524f; background: #1b302f; }
-html[data-theme="dark"] .theme-toggle:hover { background: #25403d; }
-html[data-theme="dark"] .theme-toggle img { filter: brightness(1.25); }
 html[data-theme="dark"] .customer-footer span { color: #60747a; }
 html[data-theme="dark"] .request-status-card { border-color: #2c3b44; background: #18232b; }
 html[data-theme="dark"] .request-status-card h2 { color: #e9f2f3; }
@@ -186,9 +180,6 @@ html[data-theme="dark"] .request-status-item.is-pending { border-color: #5a4825;
 html[data-theme="dark"] .request-status-item.is-pending strong { color: #f5d88b; }
 
 @media (max-width: 520px) {
-  .header-actions { gap: 9px; }
-  .theme-toggle { width: 36px; height: 36px; }
-  .theme-toggle img { width: 29px; height: 29px; }
 }
 
 .request-form-page { min-height: 0; background: #fff; }

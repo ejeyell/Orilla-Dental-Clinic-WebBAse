@@ -4,10 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Online Requests | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
     <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
     <script src="../scripts/nav-state.js" defer></script>
   </head>
   <body>
@@ -31,8 +34,9 @@
             <details class="nav-group">
               <summary class="nav-group-title">Clinic Management</summary>
               <div class="nav-group-items">
-                <a class="nav-item" href="price-offer.html">Price Offer</a>
-                <a class="nav-item" href="loan-customers.html">Loan Customer</a>
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
                 <a class="nav-item" href="history.html">History</a>
               </div>
             </details>
@@ -62,6 +66,9 @@
               </div>
               <p class="requests-helper">New requests appear here automatically when submitted from the customer page.</p>
             </div>
+            <div class="request-date-scope" id="request-date-scope" hidden>
+              <span></span><a class="workspace-link" href="requests.html" data-admin-route>Show all dates</a>
+            </div>
             <p class="booking-feedback" id="request-feedback" role="status" hidden></p>
             <div class="request-list" id="request-list"></div>
           </section>
@@ -72,6 +79,13 @@
     <script>
       const booking = window.clinicBooking;
       const requestList = document.querySelector("#request-list");
+      const requestedDay = new URLSearchParams(location.search).get("date");
+      const scope = document.querySelector("#request-date-scope");
+      const scopedDate = booking.formatDate(requestedDay) ? requestedDay : "";
+      if (scopedDate) {
+        scope.hidden = false;
+        scope.querySelector("span").textContent = `Showing requests for ${booking.formatDate(scopedDate)}`;
+      }
       const feedback = document.querySelector("#request-feedback");
       let activeView = "pending";
       let saving = false;
@@ -183,7 +197,7 @@
           showFeedback("Online requests could not be loaded in this browser.", true);
           return;
         }
-        const requests = appointments.filter((item) => item.requested);
+        const requests = appointments.filter((item) => item.requested && (!scopedDate || item.date === scopedDate));
         const pending = requests.filter((item) => (item.requestStatus || "pending") === "pending");
         const resolved = requests.filter((item) => ["confirmed", "declined"].includes(item.requestStatus));
         document.querySelector("#pending-request-total").textContent = String(pending.length);

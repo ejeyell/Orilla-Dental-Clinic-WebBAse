@@ -4,9 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Controls | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
+    <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
     <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
     <script src="../scripts/nav-state.js" defer></script>
   </head>
   <body>
@@ -34,8 +38,9 @@
             <details class="nav-group">
               <summary class="nav-group-title">Clinic Management</summary>
               <div class="nav-group-items">
-                <a class="nav-item" href="price-offer.html">Price Offer</a>
-                <a class="nav-item" href="loan-customers.html">Loan Customer</a>
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
                 <a class="nav-item" href="history.html">History</a>
               </div>
             </details>
@@ -50,49 +55,49 @@
           </nav>
         </aside>
 
-        <main class="main-panel controls-main">
-          <header class="all-appointments-header">
+        <main class="main-panel clinic-workspace controls-main">
+          <header class="workspace-header">
             <div>
               <h1>Controls</h1>
               <p>Manage clinic availability and the waiting-room display.</p>
             </div>
           </header>
 
-          <section class="settings-card clinic-status-card" aria-labelledby="clinic-status-heading">
-            <div class="accessibility-heading">
-              <div>
+          <div class="controls-grid">
+            <section class="workspace-panel control-card" aria-labelledby="clinic-status-heading">
+              <div class="workspace-heading-row">
                 <h2 id="clinic-status-heading">Clinic availability</h2>
-                <p class="settings-note">Set whether the clinic is currently open. Customers will see this status on the appointment page.</p>
+                <span class="workspace-chip" id="clinic-status-chip"></span>
               </div>
-              <span class="availability-icon" aria-hidden="true">●</span>
-            </div>
-            <div class="clinic-status-options" role="group" aria-label="Clinic availability status">
-              <button type="button" class="clinic-status-option is-open" data-clinic-status-option="open" aria-pressed="false">Open</button>
-              <button type="button" class="clinic-status-option is-closed" data-clinic-status-option="closed" aria-pressed="false">Closed</button>
-            </div>
-            <p class="clinic-status-feedback" id="clinic-status-feedback" role="status" aria-live="polite"></p>
-          </section>
+              <p class="workspace-muted">This status appears on the customer booking page.</p>
+              <div class="clinic-status-options" role="group" aria-label="Clinic availability status">
+                <button type="button" class="clinic-status-option is-open" data-clinic-status-option="open" aria-pressed="false">Open</button>
+                <button type="button" class="clinic-status-option is-closed" data-clinic-status-option="closed" aria-pressed="false">Closed</button>
+              </div>
+              <p class="control-status-feedback" id="clinic-status-feedback" role="status"></p>
+            </section>
 
-          <section class="settings-card waiting-room-control" aria-labelledby="waiting-room-control-heading">
-            <div class="accessibility-heading">
-              <div>
+            <section class="workspace-panel control-card" aria-labelledby="waiting-room-control-heading">
+              <div class="workspace-heading-row">
                 <h2 id="waiting-room-control-heading">Waiting-room display</h2>
-              <p class="settings-note">Call patients in today's appointment order. The display shows the current call and the next three patients.</p>
+                <a class="secondary-btn" href="waiting-room-display.html" target="_blank" rel="noopener">Open display ↗</a>
               </div>
-              <span class="display-icon" aria-hidden="true">▣</span>
-            </div>
-            <div class="waiting-room-preview" aria-live="polite">
-              <div><span>NOW CALLING</span><strong id="current-call-name">No patient called</strong></div>
-              <div><span>NEXT 3</span><ol class="waiting-room-next-list" id="next-call-list"><li>No one waiting</li></ol></div>
-            </div>
-            <p class="waiting-room-control-note" id="waiting-room-control-note">Today's active appointments will appear in the calling queue. Pending online requests are excluded until confirmed.</p>
-            <div class="waiting-room-actions">
-              <button class="primary-btn" id="call-next-patient" type="button">Call next patient</button>
-              <button class="request-reopen-btn" id="reset-call-queue" type="button">Reset call queue</button>
-              <a class="display-open-btn" href="waiting-room-display.html" target="_blank" rel="noopener">Open screen display ↗</a>
-            </div>
-            <p class="display-setup-note">For a TV or HDMI monitor, open the display on that screen and choose Full screen. You can also mirror the browser through your computer’s display settings.</p>
-          </section>
+              <div class="current-call-card" aria-live="polite">
+                <span>Now calling</span><strong id="current-call-name">No patient called</strong>
+              </div>
+              <div class="control-actions">
+                <button class="primary-btn" id="call-next-patient" type="button">Call next patient</button>
+                <button class="table-button" id="clear-current-call" type="button">Clear current call</button>
+                <button class="table-button is-danger" id="reset-call-queue" type="button">Reset queue</button>
+              </div>
+              <div class="workspace-heading-row queue-heading">
+                <h3>Up next</h3>
+                <span class="workspace-chip" id="waiting-count">0 waiting</span>
+              </div>
+              <ol class="waiting-control-queue" id="next-call-list"></ol>
+              <p class="control-status-feedback" id="waiting-room-control-note" role="status"></p>
+            </section>
+          </div>
         </main>
       </div>
     </div>
@@ -102,39 +107,46 @@
       const clinicStatusFeedback = document.querySelector("#clinic-status-feedback");
       function setClinicStatus(status, save = true) {
         const selectedStatus = status === "closed" ? "closed" : "open";
+        if (save) {
+          try { localStorage.setItem(clinicStatusKey, selectedStatus); }
+          catch (error) {
+            clinicStatusFeedback.textContent = "The clinic status could not be saved.";
+            return;
+          }
+        }
         clinicStatusOptions.forEach((option) => {
           option.setAttribute("aria-pressed", String(option.dataset.clinicStatusOption === selectedStatus));
         });
+        const chip = document.querySelector("#clinic-status-chip");
+        chip.className = `workspace-chip ${selectedStatus === "open" ? "is-success" : "is-alert"}`;
+        chip.textContent = selectedStatus === "open" ? "Open" : "Closed";
         clinicStatusFeedback.textContent = selectedStatus === "open"
-          ? "Clinic status is Open. The customer appointment page will show that the clinic is open."
-          : "Clinic status is Closed. The customer appointment page will show that the clinic is closed.";
-        clinicStatusFeedback.dataset.status = selectedStatus;
-        if (save) {
-          try { localStorage.setItem(clinicStatusKey, selectedStatus); }
-          catch (error) { console.warn("Could not save clinic availability:", error); }
-        }
+          ? "Customers see that the clinic is open."
+          : "Customers see that the clinic is closed and can still send a request.";
       }
       clinicStatusOptions.forEach((option) => option.addEventListener("click", () => setClinicStatus(option.dataset.clinicStatusOption)));
       let savedClinicStatus = "open";
       try { savedClinicStatus = localStorage.getItem(clinicStatusKey) || "open"; } catch (error) { /* Default to open. */ }
       setClinicStatus(savedClinicStatus, false);
       window.addEventListener("storage", (event) => {
-        if (event.key === clinicStatusKey) setClinicStatus(event.newValue || "open", false);
+        if (clinicStatusFeedback.isConnected && event.key === clinicStatusKey) setClinicStatus(event.newValue || "open", false);
       });
 
       const appointmentsStorageKey = "orilla-dental-appointments-v1";
       const displayStateKey = "orilla-dental-waiting-room-v1";
-      const today = new Date();
-      const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      const booking = window.clinicBooking;
       const currentCallName = document.querySelector("#current-call-name");
       const callNote = document.querySelector("#waiting-room-control-note");
+      const callNext = document.querySelector("#call-next-patient");
+      const clearCall = document.querySelector("#clear-current-call");
+      const resetQueue = document.querySelector("#reset-call-queue");
 
       function getCallQueue() {
         try {
           const appointments = JSON.parse(localStorage.getItem(appointmentsStorageKey) || "[]");
           if (!Array.isArray(appointments)) return [];
           return appointments.filter((item) =>
-            item && item.id && item.date === todayString && !item.done && !item.notHere &&
+            item && item.id && item.date === booking.dateKey() && !item.done && !item.notHere &&
             (!item.requested || item.requestStatus === "confirmed")
           );
         } catch (error) {
@@ -144,11 +156,13 @@
       }
 
       function getDisplayState() {
+        const date = booking.dateKey();
+        const empty = { date, currentId: null, calledIds: [] };
         try {
           const saved = JSON.parse(localStorage.getItem(displayStateKey) || "{}");
-          return saved && saved.date === todayString ? saved : { date: todayString, currentId: null, calledIds: [] };
+          return saved?.date === date && Array.isArray(saved.calledIds) ? saved : empty;
         } catch (error) {
-          return { date: todayString, currentId: null, calledIds: [] };
+          return empty;
         }
       }
 
@@ -157,27 +171,34 @@
         const state = getDisplayState();
         const current = queue.find((item) => item.id === state.currentId);
         const calledIds = new Set(state.calledIds || []);
-        const next = queue.filter((item) => !calledIds.has(item.id)).slice(0, 3);
+        const next = queue.filter((item) => !calledIds.has(item.id));
         currentCallName.textContent = current ? current.name : "No patient called";
+        callNext.disabled = !next.length;
+        clearCall.disabled = !current;
+        resetQueue.disabled = !calledIds.size;
+        document.querySelector("#waiting-count").textContent = `${next.length} waiting`;
         const nextCallList = document.querySelector("#next-call-list");
         nextCallList.replaceChildren();
-        if (next.length) {
-          next.forEach((item) => {
-            const name = document.createElement("li");
-            name.textContent = item.name;
-            nextCallList.append(name);
-          });
-        } else {
-          const empty = document.createElement("li");
-          empty.textContent = "No one waiting";
-          nextCallList.append(empty);
+        for (const item of next) {
+          const row = document.createElement("li");
+          const name = document.createElement("strong");
+          name.textContent = item.name;
+          const time = document.createElement("span");
+          time.textContent = booking.formatTime(item.time) || "Time not set";
+          row.append(name, time);
+          nextCallList.append(row);
         }
-        callNote.textContent = queue.length
-          ? `${queue.length} active appointment${queue.length === 1 ? "" : "s"} in today's queue. Pending online requests are excluded until confirmed.`
-          : "There are no active appointments in today's calling queue.";
+        callNote.textContent = next.length ? "Calling follows the order on Today's Appointments." : "No patients waiting to be called.";
       }
 
-      document.querySelector("#call-next-patient").addEventListener("click", () => {
+      function saveCallState(state) {
+        try {
+          localStorage.setItem(displayStateKey, JSON.stringify(state));
+          renderCallPreview();
+        } catch (error) { callNote.textContent = "The waiting-room display could not be updated."; }
+      }
+
+      callNext.addEventListener("click", () => {
         const queue = getCallQueue();
         const state = getDisplayState();
         const calledIds = new Set(state.calledIds || []);
@@ -187,18 +208,17 @@
           return;
         }
         calledIds.add(next.id);
-        localStorage.setItem(displayStateKey, JSON.stringify({ date: todayString, currentId: next.id, calledIds: [...calledIds] }));
-        renderCallPreview();
+        saveCallState({ ...state, currentId: next.id, calledIds: [...calledIds] });
       });
 
-      document.querySelector("#reset-call-queue").addEventListener("click", () => {
+      clearCall.addEventListener("click", () => saveCallState({ ...getDisplayState(), currentId: null }));
+      resetQueue.addEventListener("click", () => {
         if (!window.confirm("Reset today's waiting-room call queue?")) return;
-        localStorage.setItem(displayStateKey, JSON.stringify({ date: todayString, currentId: null, calledIds: [] }));
-        renderCallPreview();
+        saveCallState({ date: booking.dateKey(), currentId: null, calledIds: [] });
       });
 
       window.addEventListener("storage", (event) => {
-        if (event.key === appointmentsStorageKey || event.key === displayStateKey) renderCallPreview();
+        if (currentCallName.isConnected && (event.key === appointmentsStorageKey || event.key === displayStateKey)) renderCallPreview();
       });
       renderCallPreview();
     </script>

@@ -2,8 +2,7 @@ const adminSessionKey = "orilla-dental-admin-session";
 const adminPasswordKey = "orilla-dental-admin-password";
 const isLoginPage = window.location.pathname.endsWith("/login.html");
 const globalTextSizeStorageKey = "orilla-dental-text-size";
-const globalThemeStorageKey = "orilla-dental-theme";
-const appointmentsStorageKey = "orilla-dental-appointments-v1";
+const requestBadgeStorageKey = "orilla-dental-appointments-v1";
 
 const adminTextSize = (() => {
   const presets = { standard: 100, large: 115, "extra-large": 130 };
@@ -25,15 +24,6 @@ const adminTextSize = (() => {
 
 try { adminTextSize.apply(localStorage.getItem(globalTextSizeStorageKey)); }
 catch (error) { console.warn("Could not load the saved text size preference:", error); }
-
-try {
-  const savedTheme = localStorage.getItem(globalThemeStorageKey);
-  if (["light", "dark"].includes(savedTheme)) {
-    document.documentElement.dataset.theme = savedTheme;
-  }
-} catch (error) {
-  console.warn("Could not load the saved appearance preference:", error);
-}
 
 let canAccessAdmin = false;
 try {
@@ -58,7 +48,7 @@ window.addEventListener("DOMContentLoaded", () => {
 function updatePendingRequestBadges() {
   let pendingCount = 0;
   try {
-    const appointments = JSON.parse(localStorage.getItem(appointmentsStorageKey) || "[]");
+    const appointments = JSON.parse(localStorage.getItem(requestBadgeStorageKey) || "[]");
     if (Array.isArray(appointments)) {
       pendingCount = appointments.filter((item) => item && item.requested && (item.requestStatus || "pending") === "pending").length;
     }
@@ -74,6 +64,6 @@ function updatePendingRequestBadges() {
 
 window.refreshPendingRequestBadges = updatePendingRequestBadges;
 window.addEventListener("storage", (event) => {
-  if (event.key === appointmentsStorageKey) updatePendingRequestBadges();
+  if (event.key === requestBadgeStorageKey) updatePendingRequestBadges();
   if (event.key === globalTextSizeStorageKey) adminTextSize.apply(event.newValue);
 });

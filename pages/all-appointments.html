@@ -4,9 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>All Appointments | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
+    <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
     <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
     <script src="../scripts/nav-state.js" defer></script>
   </head>
   <body>
@@ -34,8 +38,9 @@
             <details class="nav-group">
               <summary class="nav-group-title">Clinic Management</summary>
               <div class="nav-group-items">
-                <a class="nav-item" href="price-offer.html">Price Offer</a>
-                <a class="nav-item" href="loan-customers.html">Loan Customer</a>
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
                 <a class="nav-item" href="history.html">History</a>
               </div>
             </details>
@@ -158,7 +163,10 @@
 
         const details = document.createElement("div");
         details.className = "all-appointment-details";
-        const name = document.createElement("strong");
+        const name = document.createElement("a");
+        name.className = "workspace-link patient-name-link";
+        name.href = `patients.html?appointment=${encodeURIComponent(appointment.id)}`;
+        name.dataset.adminRoute = "";
         name.textContent = appointment.name;
         const meta = document.createElement("span");
         const dentist = appointment.dentistId ? booking.dentistName(settings, appointment.dentistId) : "";
@@ -182,12 +190,14 @@
         const dateLink = document.createElement("a");
         dateLink.className = "appointment-date-link";
         dateLink.href = `index.html?date=${encodeURIComponent(appointment.date)}`;
+        dateLink.dataset.adminRoute = "";
         dateLink.textContent = "Open day";
         dateLink.setAttribute("aria-label", `Open appointments for ${formatDate(appointment.date)}`);
 
         const editLink = document.createElement("a");
         editLink.className = "all-appointment-edit-btn";
         editLink.href = `index.html?date=${encodeURIComponent(appointment.date)}&edit=${encodeURIComponent(appointment.id)}`;
+        editLink.dataset.adminRoute = "";
         editLink.textContent = "Edit appointment";
         editLink.setAttribute("aria-label", `Edit appointment for ${appointment.name}`);
 

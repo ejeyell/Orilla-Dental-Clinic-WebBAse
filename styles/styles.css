@@ -1,4 +1,5 @@
 @import url("booking.css");
+@import url("theme.css");
 
 :root {
   --blue: #0a6dbc;
@@ -2344,12 +2345,6 @@ html { font-size: var(--ui-text-scale, 100%); }
 .text-size-preview p { margin: 3px 0 0; }
 
 
-.appearance-icon { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 11px; }
-.theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.theme-option { min-height: 44px; border: 1px solid #d8e0e7; border-radius: 7px; background: #fff; color: #475569; font: inherit; font-size: .86rem; font-weight: 650; cursor: pointer; }
-.theme-option:hover { border-color: #93b4ee; background: #f8fbff; }
-.theme-option[aria-pressed="true"] { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; box-shadow: 0 0 0 1px #2563eb; }
-.theme-option:focus-visible { outline: 3px solid rgba(37, 99, 235, .35); outline-offset: 2px; }
 .clinic-status-card { display: flex; flex-direction: column; gap: 15px; }
 .availability-icon { flex: 0 0 auto; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; background: #ecfdf3; color: #16a34a; font-size: 1rem; }
 .clinic-status-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -2432,12 +2427,9 @@ html[data-theme="dark"] .text-size-help { color: #a9b7c9; }
 html[data-theme="dark"] .text-size-slider-label output { color: #bfdbfe; }
 html[data-theme="dark"] .text-size-preview { background: #162231; }
 html[data-theme="dark"] .accessibility-icon { background: #172554; color: #bfdbfe; }
-html[data-theme="dark"] .text-size-option,
-html[data-theme="dark"] .theme-option { border-color: #475569; background: #17212f; color: #cbd5e1; }
-html[data-theme="dark"] .text-size-option:hover,
-html[data-theme="dark"] .theme-option:hover { border-color: #60a5fa; background: #1e293b; }
-html[data-theme="dark"] .text-size-option[aria-pressed="true"],
-html[data-theme="dark"] .theme-option[aria-pressed="true"] { border-color: #60a5fa; background: #172554; color: #bfdbfe; box-shadow: 0 0 0 1px #60a5fa; }
+html[data-theme="dark"] .text-size-option { border-color: #475569; background: #17212f; color: #cbd5e1; }
+html[data-theme="dark"] .text-size-option:hover { border-color: #60a5fa; background: #1e293b; }
+html[data-theme="dark"] .text-size-option[aria-pressed="true"] { border-color: #60a5fa; background: #172554; color: #bfdbfe; box-shadow: 0 0 0 1px #60a5fa; }
 html[data-theme="dark"] .clinic-status-option { border-color: #475569; background: #17212f; color: #cbd5e1; }
 html[data-theme="dark"] .clinic-status-option:hover { border-color: #64748b; background: #1e293b; }
 html[data-theme="dark"] .clinic-status-option.is-open[aria-pressed="true"] { border-color: #4ade80; background: #123324; color: #bbf7d0; box-shadow: 0 0 0 1px #4ade80; }
@@ -2508,6 +2500,8 @@ html[data-theme="dark"] .login-form input { border-color: #475569; background: #
 .settings-card .booking-settings-form input { color: var(--booking-text); }
 .settings-card .primary-btn { min-height: 42px; padding: 9px 14px; font-size: .84rem; line-height: 1.3; }
 .appearance-card { display: grid; gap: 16px; }
+.login-content { padding-top: max(64px, 3.8rem); }
+.login-main { display: grid; width: min(100%, 440px); gap: 12px; }
 .settings-security-note { padding: 0 2px 10px; }
 .booking-settings-card, .dentist-roster { display: grid; gap: 14px; }
 .dentist-roster { padding-top: 14px; border-top: 1px solid var(--booking-border); }
@@ -2601,6 +2595,7 @@ html[data-theme="dark"] .login-form input { border-color: #475569; background: #
 }
 
 @media (max-width: 760px) {
+  .brand-block .brand-name { min-width: 0; flex-wrap: wrap; }
   .day-schedule-main .summary-row { flex: 1 1 100%; }
   .day-schedule-main .summary-card { min-height: 62px; width: auto; }
   .online-request-details { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }

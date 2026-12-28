@@ -4,10 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Patient History | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
     <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
     <script src="../scripts/nav-state.js" defer></script>
   </head>
   <body>
@@ -35,8 +38,9 @@
             <details class="nav-group" open>
               <summary class="nav-group-title">Clinic Management</summary>
               <div class="nav-group-items">
-                <a class="nav-item" href="price-offer.html">Price Offer</a>
-                <a class="nav-item" href="loan-customers.html">Loan Customer</a>
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
                 <a class="nav-item active" href="history.html" aria-current="page">History</a>
               </div>
             </details>
@@ -57,7 +61,7 @@
           <header class="all-appointments-header">
             <div>
               <h1>Patient History</h1>
-              <p>Appointments, loans, and payment activity</p>
+              <p>Appointments, installments, and payment activity</p>
             </div>
             <a class="primary-btn back-to-day-btn" href="index.html">Today's List</a>
           </header>
@@ -70,7 +74,7 @@
               <select id="history-type">
                 <option value="all">All activity</option>
                 <option value="appointment">Appointments</option>
-                <option value="loan">Loans</option>
+                <option value="loan">Installments</option>
                 <option value="payment">Payments</option>
               </select>
               <span id="history-count"></span>
@@ -193,17 +197,17 @@
           })),
           ...loans.map((loan) => ({
             eventType: "loan",
-            action: "Loan record",
+            action: "Installment record",
             patientName: loan.name,
             contact: loan.contact || "",
             details: `${loan.service} · Paid ${formatCurrency(Number(loan.paid))} · Balance ${formatCurrency(Math.max(0, Number(loan.amount) - Number(loan.paid)))}`,
             amount: Number(loan.amount),
             occurredAt: loan.date,
             displayDate: formatDate(loan.date),
-            status: "Active loan",
+            status: Number(loan.paid) >= Number(loan.amount) ? "Paid in full" : "Outstanding",
           })),
           ...events
-            .filter((entry) => entry.action !== "Loan added" && !(
+            .filter((entry) => !["Loan added", "Installment added"].includes(entry.action) && !(
               entry.eventType === "appointment" &&
               entry.action === "Appointment scheduled" &&
               appointments.some((appointment) => appointment.id === entry.appointmentId)
@@ -266,7 +270,7 @@
           appendCell(row, entry.displayDate || formatDateTime(entry.occurredAt));
           appendCell(row, entry.eventType === "appointment"
             ? "Appointment"
-            : entry.eventType === "payment" ? "Payment" : "Loan");
+            : entry.eventType === "payment" ? "Payment" : "Installment");
           appendCell(row, entry.patientName);
           appendCell(row, entry.contact || "—");
           appendCell(row, `${entry.action}${entry.details ? ` · ${entry.details}` : ""}`);

@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5fafb" />
+    <meta name="theme-color" content="#f5fafb" data-light-color="#f5fafb" data-dark-color="#101820" />
     <title>Request an Appointment | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <link rel="stylesheet" href="customer.css" />
   </head>
   <body>
@@ -13,11 +14,6 @@
         <img class="brand-mark" src="dental-icon.svg" alt="" />
         <span class="brand-name"><strong class="brand-text">ORILLA DENTAL</strong><strong class="brand-sub">CLINIC</strong><small class="doctor-name">Dr. Raul A. Orilla</small></span>
       </a>
-      <div class="header-actions">
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch color theme">
-          <img src="theme-toggle-icon.svg" alt="" />
-        </button>
-      </div>
     </header>
 
     <main class="customer-layout">
@@ -76,10 +72,8 @@
     <script src="../scripts/booking.js"></script>
     <script>
       const booking = window.clinicBooking;
-      const themeKey = "orilla-dental-theme";
       const clinicStatusKey = "orilla-dental-clinic-status";
       const appointmentFrame = document.querySelector(".appointment-form");
-      const themeToggle = document.querySelector("#theme-toggle");
       const availability = document.querySelector("#clinic-availability");
       const availabilityTitle = document.querySelector("#clinic-availability-title");
       const availabilityMessage = document.querySelector("#clinic-availability-message");
@@ -152,22 +146,7 @@
       applyClinicStatus(savedClinicStatus);
       window.addEventListener("storage", (event) => {
         if (event.key === clinicStatusKey) applyClinicStatus(event.newValue || "open");
-        if (event.key === themeKey) applyTheme(event.newValue || "light", false);
       });
-      function applyTheme(theme, save = true) {
-        const selectedTheme = theme === "dark" ? "dark" : "light";
-        document.documentElement.dataset.theme = selectedTheme;
-        themeToggle.setAttribute("aria-label", `Switch to ${selectedTheme === "dark" ? "light" : "dark"} mode`);
-        themeToggle.setAttribute("aria-pressed", String(selectedTheme === "dark"));
-        if (save) {
-          try { localStorage.setItem(themeKey, selectedTheme); }
-          catch (error) { console.warn("Could not save the appearance preference:", error); }
-        }
-      }
-      let savedTheme = "light";
-      try { savedTheme = localStorage.getItem(themeKey) || "light"; } catch (error) { /* Keep the default theme. */ }
-      applyTheme(savedTheme, false);
-      themeToggle.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
     </script>
   </body>
 </html>

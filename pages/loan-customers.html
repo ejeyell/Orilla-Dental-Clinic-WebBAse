@@ -3,11 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Loan Customers | Orilla Dental Clinic</title>
+    <title>Installments | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
     <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
     <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
     <script src="../scripts/nav-state.js" defer></script>
   </head>
   <body>
@@ -35,8 +38,9 @@
             <details class="nav-group" open>
               <summary class="nav-group-title">Clinic Management</summary>
               <div class="nav-group-items">
-                <a class="nav-item" href="price-offer.html">Price Offer</a>
-                <a class="nav-item active" href="loan-customers.html" aria-current="page">Loan Customer</a>
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item active" href="loan-customers.html" aria-current="page">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
                 <a class="nav-item" href="history.html">History</a>
               </div>
             </details>
@@ -52,24 +56,25 @@
           <div class="sidebar-spacer" aria-hidden="true"></div>
         </aside>
 
-        <main class="main-panel loan-main">
-          <header class="all-appointments-header">
+        <main class="main-panel clinic-workspace loan-main">
+          <header class="workspace-header">
             <div>
-              <h1>Loan Customers</h1>
-              <p>Manage patients with a balance for clinic services</p>
+              <h1>Installments</h1>
+              <p>Track partial payments and remaining balances for clinic services.</p>
             </div>
-            <button class="primary-btn" id="add-loan" type="button">Add loan customer</button>
+            <button class="primary-btn" id="add-loan" type="button">Add installment</button>
           </header>
 
-          <section class="loan-content">
-            <div class="loan-summary" aria-live="polite">
-              <span id="loan-count">0 customers</span>
-              <span id="loan-total">Outstanding balance: ₱0.00</span>
-            </div>
-            <div class="loan-filters" role="search" aria-label="Filter loan customers">
+          <div class="workspace-metrics" aria-label="Installment totals">
+            <div><span>Outstanding balance</span><strong id="loan-total">₱0.00</strong></div>
+            <div><span>Open installments</span><strong id="loan-open-count">0</strong></div>
+            <div><span>Paid in full</span><strong id="loan-paid-count">0</strong></div>
+          </div>
+          <section class="workspace-panel" aria-label="Installment records">
+            <div class="workspace-toolbar" role="search" aria-label="Find installments">
               <label>
                 Search patients
-                <input id="loan-search" type="search" placeholder="Search by patient name" autocomplete="off" />
+                <input id="loan-search" type="search" placeholder="Search name or phone" autocomplete="off" />
               </label>
               <label>
                 Service type
@@ -77,24 +82,23 @@
                   <option value="">All services</option>
                 </select>
               </label>
+              <span class="workspace-result" id="loan-count" role="status"></span>
             </div>
-            <div class="loan-status-tabs" role="group" aria-label="Filter by payment status">
-              <button type="button" class="is-active" data-loan-status="all" aria-pressed="true">All loans</button>
-              <button type="button" data-loan-status="unpaid" aria-pressed="false">Unpaid</button>
-              <button type="button" data-loan-status="paid" aria-pressed="false">Paid</button>
+            <div class="workspace-tabs" role="group" aria-label="Filter by payment status">
+              <button type="button" data-loan-status="unpaid" aria-pressed="true">Outstanding</button>
+              <button type="button" data-loan-status="paid" aria-pressed="false">Paid in full</button>
+              <button type="button" data-loan-status="all" aria-pressed="false">All</button>
             </div>
-            <div class="table-scroll loan-table-scroll">
-              <table class="appointments-table loan-table">
+            <div class="workspace-table-scroll">
+              <table class="workspace-table stacked-table installment-table" aria-label="Installment records">
                 <thead>
                   <tr>
-                    <th>Patient</th>
-                    <th>Contact No.</th>
-                    <th>Service</th>
-                    <th>Loan Amount</th>
-                    <th>Amount Paid</th>
-                    <th>Balance</th>
-                    <th>Loan Date</th>
-                    <th>Action</th>
+                    <th scope="col">Patient</th>
+                    <th scope="col">Service / start date</th>
+                    <th scope="col" class="amount-cell">Total fee</th>
+                    <th scope="col" class="amount-cell">Paid</th>
+                    <th scope="col" class="amount-cell">Balance</th>
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="loan-list"></tbody>
@@ -108,7 +112,7 @@
     <dialog class="appointment-dialog" id="loan-dialog" aria-labelledby="loan-dialog-title">
       <form id="loan-form">
         <div class="dialog-heading">
-          <h2 id="loan-dialog-title">Add loan customer</h2>
+          <h2 id="loan-dialog-title">Add installment</h2>
           <button class="dialog-close" id="close-loan-dialog" type="button" aria-label="Close dialog">×</button>
         </div>
         <label>
@@ -124,7 +128,7 @@
           <input name="service" type="text" required maxlength="100" placeholder="e.g. Tooth removal, braces" />
         </label>
         <label>
-          Loan amount (PHP)
+          Total fee (PHP)
           <input name="amount" type="number" required min="0.01" step="0.01" />
         </label>
         <label>
@@ -137,14 +141,14 @@
           <small>Added to the current amount paid when you save.</small>
         </label>
         <label>
-          Loan date
+          Installment start date
           <input name="date" type="date" required />
         </label>
         <p class="loan-form-error" id="loan-form-error" role="alert" hidden></p>
         <div class="dialog-actions loan-dialog-actions">
-          <button class="cancel-btn loan-delete-dialog-btn" id="delete-loan" type="button" hidden>Delete loan</button>
+          <button class="cancel-btn loan-delete-dialog-btn" id="delete-loan" type="button" hidden>Delete installment</button>
           <button class="cancel-btn" id="cancel-loan" type="button">Cancel</button>
-          <button class="primary-btn" type="submit">Save customer</button>
+          <button class="primary-btn" type="submit">Save installment</button>
         </div>
       </form>
     </dialog>
@@ -159,7 +163,8 @@
       const loanStatusTabs = document.querySelectorAll("[data-loan-status]");
       let loans = loadLoans();
       let editingId = null;
-      let activeLoanStatus = "all";
+      let activeLoanStatus = "unpaid";
+      let editingSnapshot = null;
 
       function createLoanId() {
         return globalThis.crypto?.randomUUID?.() || `loan-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -191,7 +196,7 @@
           return true;
         } catch (error) {
           console.error("Could not save loan customers:", error);
-          alert("Loan customer information could not be saved in this browser.");
+          alert("Installment information could not be saved in this browser.");
           return false;
         }
       }
@@ -204,12 +209,11 @@
       }
 
       function formatDate(dateString) {
-        const [year, month, day] = dateString.split("-").map(Number);
-        return new Intl.DateTimeFormat(undefined, {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        }).format(new Date(year, month - 1, day));
+        return window.clinicBooking.formatDate(dateString, { dateStyle: "medium" }) || "Date unavailable";
+      }
+
+      function balanceFor(installment) {
+        return Math.max(0, (Math.round(Number(installment.amount) * 100) - Math.round(Number(installment.paid) * 100)) / 100);
       }
 
       function renderLoans() {
@@ -230,46 +234,70 @@
           b.date.localeCompare(a.date) || a.name.localeCompare(b.name)
         );
         const filteredLoans = sortedLoans.filter((loan) =>
-          (!searchTerm || loan.name.toLocaleLowerCase().includes(searchTerm)) &&
+          (!searchTerm || `${loan.name} ${loan.contact || ""}`.toLocaleLowerCase().includes(searchTerm)) &&
           (!serviceFilter.value || loan.service.trim().toLocaleLowerCase() === serviceFilter.value.toLocaleLowerCase()) &&
-          (activeLoanStatus === "all" || (activeLoanStatus === "paid" ? Number(loan.paid) >= Number(loan.amount) : Number(loan.paid) < Number(loan.amount)))
+          (activeLoanStatus === "all" || (activeLoanStatus === "paid" ? !balanceFor(loan) : balanceFor(loan) > 0))
         );
 
         filteredLoans.forEach((loan) => {
           const row = document.createElement("tr");
-          const balance = Math.max(0, Number(loan.amount) - Number(loan.paid));
-          const values = [
-            loan.name,
-            loan.contact || "—",
-            loan.service,
-            formatCurrency(Number(loan.amount)),
-            formatCurrency(Number(loan.paid)),
-            formatCurrency(balance),
-            formatDate(loan.date),
-          ];
-          values.forEach((value) => {
+          const balance = balanceFor(loan);
+          const patient = document.createElement("th");
+          patient.scope = "row";
+          patient.className = "table-patient";
+          const patientLink = document.createElement("a");
+          patientLink.href = `patients.html?installment=${encodeURIComponent(loan.id)}`;
+          patientLink.dataset.adminRoute = "";
+          patientLink.textContent = loan.name;
+          const phone = document.createElement("span");
+          phone.textContent = loan.contact || "No phone recorded";
+          patient.append(patientLink, phone);
+          const service = document.createElement("td");
+          service.dataset.label = "Service";
+          const serviceName = document.createElement("strong");
+          serviceName.textContent = loan.service;
+          const serviceDate = document.createElement("span");
+          serviceDate.className = "table-secondary";
+          serviceDate.textContent = formatDate(loan.date);
+          service.append(serviceName, serviceDate);
+          row.append(patient, service);
+          [["Total fee", Number(loan.amount)], ["Paid", Number(loan.paid)], ["Balance", balance]].forEach(([label, amount]) => {
             const cell = document.createElement("td");
-            cell.textContent = value;
+            cell.dataset.label = label;
+            cell.className = "amount-cell";
+            cell.textContent = formatCurrency(amount);
+            if (label === "Balance") cell.classList.add(balance ? "unpaid-amount" : "settled-amount");
             row.append(cell);
           });
           const actionCell = document.createElement("td");
-          actionCell.className = "action-cell";
+          actionCell.className = "workspace-actions";
           const editButton = document.createElement("button");
           editButton.type = "button";
-          editButton.className = "edit-btn";
+          editButton.className = "table-button";
           editButton.textContent = "Edit";
-          editButton.setAttribute("aria-label", `Edit loan for ${loan.name}`);
+          editButton.setAttribute("aria-label", `Edit installment for ${loan.name}`);
           editButton.dataset.loanId = loan.id;
           actionCell.append(editButton);
           const isPaid = balance <= 0;
           const markPaidButton = document.createElement("button");
           markPaidButton.type = "button";
-          markPaidButton.className = `done-btn loan-mark-paid-btn${isPaid ? " is-paid" : ""}`;
+          markPaidButton.className = `table-button${isPaid ? "" : " is-primary"}`;
           markPaidButton.dataset.loanAction = isPaid ? "unpaid" : "paid";
           markPaidButton.dataset.loanId = loan.id;
           markPaidButton.textContent = isPaid ? "Mark unpaid" : "Mark paid";
-          markPaidButton.setAttribute("aria-label", `Mark ${loan.name}'s loan as ${isPaid ? "unpaid" : "paid"}`);
-          actionCell.append(markPaidButton);
+          markPaidButton.setAttribute("aria-label", `Mark ${loan.name}'s installment as ${isPaid ? "unpaid" : "paid"}`);
+          if (!isPaid) {
+            const recordPayment = document.createElement("button");
+            recordPayment.type = "button";
+            recordPayment.className = "table-button";
+            recordPayment.textContent = "Add payment";
+            recordPayment.dataset.loanAction = "payment";
+            recordPayment.dataset.loanId = loan.id;
+            actionCell.prepend(recordPayment);
+          }
+          if (!isPaid || (loan.paidBeforeMarkingPaid != null && Number(loan.paidBeforeMarkingPaid) < Number(loan.amount))) {
+            actionCell.append(markPaidButton);
+          }
           row.append(actionCell);
           list.append(row);
         });
@@ -277,27 +305,27 @@
         if (filteredLoans.length === 0) {
           const row = document.createElement("tr");
           const cell = document.createElement("td");
-          cell.colSpan = 8;
-          cell.className = "empty-list";
+          cell.colSpan = 6;
+          cell.className = "workspace-empty";
           cell.textContent = loans.length === 0
-            ? "No loan customers have been added yet."
-            : "No patients match these filters.";
+            ? "No installments have been added."
+            : "No installments match these filters.";
           row.append(cell);
           list.append(row);
         }
 
-        const outstandingBalance = loans.reduce(
-          (total, loan) => total + Math.max(0, Number(loan.amount) - Number(loan.paid)),
-          0
-        );
+        const open = loans.filter((loan) => balanceFor(loan) > 0);
+        const outstandingBalance = open.reduce((total, loan) => total + balanceFor(loan), 0);
         document.querySelector("#loan-count").textContent =
-          `${filteredLoans.length} ${filteredLoans.length === 1 ? "customer" : "customers"} shown`;
-        document.querySelector("#loan-total").textContent =
-          `Outstanding balance: ${formatCurrency(outstandingBalance)}`;
+          `${filteredLoans.length} ${filteredLoans.length === 1 ? "record" : "records"}`;
+        document.querySelector("#loan-total").textContent = formatCurrency(outstandingBalance);
+        document.querySelector("#loan-open-count").textContent = String(open.length);
+        document.querySelector("#loan-paid-count").textContent = String(loans.length - open.length);
       }
 
       function openLoanForm(loan = null) {
         editingId = loan ? loan.id : null;
+        editingSnapshot = loan ? JSON.stringify(loan) : null;
         form.reset();
         form.elements.name.value = loan ? loan.name : "";
         form.elements.contact.value = loan ? loan.contact : "";
@@ -311,11 +339,11 @@
         form.elements.date.value = loan ? loan.date : localDate;
         document.querySelector("#loan-form-error").hidden = true;
         document.querySelector("#loan-dialog-title").textContent =
-          loan ? "Edit loan customer" : "Add loan customer";
+          loan ? "Edit installment" : "Add installment";
         document.querySelector("#delete-loan").hidden = !loan;
         document.querySelector(".loan-dialog-actions").classList.toggle("has-delete", Boolean(loan));
         form.querySelector('[type="submit"]').textContent =
-          loan ? "Save changes" : "Save customer";
+          loan ? "Save changes" : "Save installment";
         dialog.showModal();
         form.elements.name.focus();
       }
@@ -327,7 +355,6 @@
         activeLoanStatus = tab.dataset.loanStatus;
         loanStatusTabs.forEach((item) => {
           const selected = item === tab;
-          item.classList.toggle("is-active", selected);
           item.setAttribute("aria-pressed", String(selected));
         });
         renderLoans();
@@ -341,27 +368,33 @@
       list.addEventListener("click", (event) => {
         const button = event.target.closest("[data-loan-id]");
         if (!button) return;
+        loans = loadLoans();
         const loan = loans.find((item) => item.id === button.dataset.loanId);
         if (!loan) return;
         if (button.dataset.loanAction === "paid" || button.dataset.loanAction === "unpaid") {
           const previousLoans = loans;
           const markAsPaid = button.dataset.loanAction === "paid";
-          const paymentAmount = markAsPaid ? Number(loan.amount) - Number(loan.paid) : 0;
+          const priorPayment = Number(loan.paidBeforeMarkingPaid);
+          if (markAsPaid ? !balanceFor(loan) : loan.paidBeforeMarkingPaid == null || !Number.isFinite(priorPayment) || balanceFor(loan)) {
+            renderLoans();
+            return;
+          }
+          const paymentAmount = markAsPaid ? balanceFor(loan) : (Math.round(priorPayment * 100) - Math.round(Number(loan.paid) * 100)) / 100;
           loans = loans.map((item) => item.id === loan.id
             ? markAsPaid
               ? { ...item, paidBeforeMarkingPaid: Number(item.paid), paid: Number(item.amount) }
-              : { ...item, paid: Number.isFinite(Number(item.paidBeforeMarkingPaid)) ? Number(item.paidBeforeMarkingPaid) : 0, paidBeforeMarkingPaid: null }
+              : { ...item, paid: priorPayment, paidBeforeMarkingPaid: null }
             : item);
           if (!saveLoans()) {
             loans = previousLoans;
             return;
           }
           window.clinicHistory.record({
-            eventType: markAsPaid ? "payment" : "loan",
-            action: markAsPaid ? "Loan marked paid" : "Loan marked unpaid",
+            eventType: "payment",
+            action: markAsPaid ? "Installment marked paid" : "Payment reversed",
             patientName: loan.name,
             contact: loan.contact || "",
-            details: `${loan.service} · ${markAsPaid ? "Loan marked paid in full" : "Loan status changed to unpaid"}`,
+            details: `${loan.service} · ${markAsPaid ? "Paid in full" : "Balance restored"}`,
             amount: paymentAmount,
             loanId: loan.id,
           });
@@ -369,11 +402,13 @@
           return;
         }
         openLoanForm(loan);
+        if (button.dataset.loanAction === "payment") form.elements.quickPayment.focus();
       });
 
       document.querySelector("#delete-loan").addEventListener("click", () => {
+        loans = loadLoans();
         const loan = loans.find((item) => item.id === editingId);
-        if (!loan || !window.confirm(`Delete the loan record for ${loan.name}? This cannot be undone.`)) return;
+        if (!loan || !window.confirm(`Delete the installment for ${loan.name}? This cannot be undone.`)) return;
         const previousLoans = loans;
         loans = loans.filter((item) => item.id !== loan.id);
         if (!saveLoans()) {
@@ -382,10 +417,10 @@
         }
         window.clinicHistory.record({
           eventType: "loan",
-          action: "Loan record deleted",
+          action: "Installment deleted",
           patientName: loan.name,
           contact: loan.contact || "",
-          details: `${loan.service} · Loan amount ${formatCurrency(Number(loan.amount))} · Balance ${formatCurrency(Math.max(0, Number(loan.amount) - Number(loan.paid)))}`,
+          details: `${loan.service} · Total fee ${formatCurrency(Number(loan.amount))} · Balance ${formatCurrency(balanceFor(loan))}`,
           amount: Number(loan.amount),
           loanId: loan.id,
         });
@@ -400,7 +435,7 @@
         const amount = Number(data.get("amount"));
         const currentPaid = Number(data.get("paid"));
         const quickPayment = editingId ? Number(data.get("quickPayment")) : 0;
-        const paid = currentPaid + quickPayment;
+        const paid = (Math.round(currentPaid * 100) + Math.round(quickPayment * 100)) / 100;
         const errorMessage = document.querySelector("#loan-form-error");
         if (
           !Number.isFinite(amount) ||
@@ -411,7 +446,7 @@
           quickPayment < 0 ||
           paid > amount
         ) {
-          errorMessage.textContent = "Enter a positive loan amount and make sure the current total plus any new payment does not exceed the loan amount.";
+          errorMessage.textContent = "Enter a positive total fee. Payments cannot exceed the total fee.";
           errorMessage.hidden = false;
           return;
         }
@@ -424,12 +459,19 @@
           paid,
           date: data.get("date"),
         };
-        const previousLoans = loans;
-        if (!editingId) {
-          // Keep additions made in another open admin tab instead of replacing them.
-          loans = loadLoans();
+        if (!details.name || !details.contact || !details.service) {
+          errorMessage.textContent = "Enter a patient name, phone number, and service.";
+          errorMessage.hidden = false;
+          return;
         }
+        loans = loadLoans();
+        const previousLoans = loans;
         const previousLoan = editingId ? loans.find((loan) => loan.id === editingId) : null;
+        if (editingId && JSON.stringify(previousLoan) !== editingSnapshot) {
+          errorMessage.textContent = "This installment changed in another view. Reopen it to see the latest balance.";
+          errorMessage.hidden = false;
+          return;
+        }
         const loanId = editingId || createLoanId();
         loans = editingId
           ? loans.map((loan) => loan.id === editingId ? { ...loan, ...details } : loan)
@@ -442,10 +484,10 @@
         if (!previousLoan) {
           window.clinicHistory.record({
             eventType: "loan",
-            action: "Loan added",
+            action: "Installment added",
             patientName: details.name,
             contact: details.contact,
-            details: `${details.service} · Loan amount ${formatCurrency(amount)} · Balance ${formatCurrency(amount - paid)}`,
+            details: `${details.service} · Total fee ${formatCurrency(amount)} · Balance ${formatCurrency(amount - paid)}`,
             amount,
             loanId,
           });
@@ -459,22 +501,22 @@
         ) {
           window.clinicHistory.record({
             eventType: "loan",
-            action: "Loan details updated",
+            action: "Installment details updated",
             patientName: details.name,
             contact: details.contact,
-            details: `${details.service} · Loan amount ${formatCurrency(amount)} · Balance ${formatCurrency(amount - paid)}`,
+            details: `${details.service} · Total fee ${formatCurrency(amount)} · Balance ${formatCurrency(amount - paid)}`,
             amount,
             loanId,
           });
         }
-        const paymentAmount = previousLoan ? paid - Number(previousLoan.paid) : paid;
-        if (paymentAmount > 0) {
+        const paymentAmount = previousLoan ? (Math.round(paid * 100) - Math.round(Number(previousLoan.paid) * 100)) / 100 : paid;
+        if (paymentAmount !== 0) {
           window.clinicHistory.record({
             eventType: "payment",
-            action: "Payment received",
+            action: paymentAmount > 0 ? "Payment received" : "Payment adjusted",
             patientName: details.name,
             contact: details.contact,
-            details: `${details.service} · Loan balance ${formatCurrency(amount - paid)}`,
+            details: `${details.service} · Remaining balance ${formatCurrency(amount - paid)}`,
             amount: paymentAmount,
             loanId,
           });
@@ -483,6 +525,12 @@
         dialog.close();
       });
 
+      window.addEventListener("storage", (event) => {
+        if (list.isConnected && event.key === storageKey) {
+          loans = loadLoans();
+          renderLoans();
+        }
+      });
       renderLoans();
     </script>
   </body>

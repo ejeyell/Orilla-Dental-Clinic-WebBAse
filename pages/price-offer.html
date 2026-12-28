@@ -3,10 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Price Offer | Orilla Dental Clinic</title>
+    <title>Pricing | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
+    <script src="../scripts/history-log.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
     <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
     <script src="../scripts/nav-state.js" defer></script>
   </head>
   <body>
@@ -34,8 +38,9 @@
             <details class="nav-group" open>
               <summary class="nav-group-title">Clinic Management</summary>
               <div class="nav-group-items">
-                <a class="nav-item active" href="price-offer.html" aria-current="page">Price Offer</a>
-                <a class="nav-item" href="loan-customers.html">Loan Customer</a>
+                <a class="nav-item active" href="price-offer.html" aria-current="page">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
                 <a class="nav-item" href="history.html">History</a>
               </div>
             </details>
@@ -51,30 +56,36 @@
           <div class="sidebar-spacer" aria-hidden="true"></div>
         </aside>
 
-        <main class="main-panel price-main">
-          <header class="all-appointments-header">
+        <main class="main-panel clinic-workspace price-main">
+          <header class="workspace-header">
             <div>
-              <h1>Price Offer</h1>
-              <p>Manage the clinic's services and prices</p>
+              <h1>Pricing</h1>
+              <p>Staff reference for looking up current service fees.</p>
             </div>
             <button class="primary-btn" id="edit-prices" type="button">Edit prices</button>
           </header>
 
-          <section class="price-content">
-            <p class="price-notice">Set prices that reflect the clinic's current fees. Changes are saved in this browser.</p>
-            <form id="price-form" class="price-form">
-              <div id="add-service-panel" class="add-service-panel" hidden>
-                <strong>Add a service or offer</strong>
-                <div class="add-service-fields">
-                  <label>Service or offer name<input id="new-service-name" maxlength="80" placeholder="e.g. Dental filling" /></label>
-                  <label>Category<input id="new-service-category" maxlength="50" placeholder="e.g. General dentistry" /></label>
-                  <label>Price (PHP)<input id="new-service-price" type="number" min="0" step="0.01" placeholder="Enter price" /></label>
-                  <button class="secondary-btn" id="add-service" type="button">Add to list</button>
-                </div>
+          <section class="workspace-panel" aria-label="Clinic pricing">
+            <div class="workspace-toolbar" role="search" aria-label="Find a service fee">
+              <label>Find a service <input id="price-search" type="search" placeholder="Search service or category" /></label>
+              <label>Category <select id="price-category"><option value="">All categories</option></select></label>
+              <span class="workspace-result" id="price-count" role="status"></span>
+            </div>
+            <form id="price-form">
+              <div id="add-service-panel" class="workspace-toolbar price-add-panel" hidden>
+                <label>Service name<input id="new-service-name" maxlength="80" placeholder="e.g. Dental filling" /></label>
+                <label>Category<input id="new-service-category" maxlength="50" placeholder="e.g. General dentistry" /></label>
+                <label>Fee (PHP)<input id="new-service-price" type="number" min="0" step="0.01" placeholder="Enter fee" /></label>
+                <button class="secondary-btn" id="add-service" type="button">Add to list</button>
               </div>
-              <div class="price-list" id="price-list"></div>
-              <div class="price-form-actions" id="price-form-actions" hidden>
-                <button class="secondary-btn" id="add-service-toggle" type="button">Add service/offer</button>
+              <div class="workspace-table-scroll">
+                <table class="workspace-table pricing-table" aria-label="Service fees">
+                  <thead><tr><th scope="col">Service</th><th scope="col">Category</th><th scope="col" class="amount-cell">Fee (PHP)</th><th scope="col" id="price-actions-column" hidden>Actions</th></tr></thead>
+                  <tbody id="price-list"></tbody>
+                </table>
+              </div>
+              <div class="workspace-toolbar price-form-actions" id="price-form-actions" hidden>
+                <button class="secondary-btn" id="add-service-toggle" type="button">Add service</button>
                 <button class="cancel-btn" id="cancel-prices" type="button">Cancel</button>
                 <button class="primary-btn" type="submit">Save prices</button>
               </div>
@@ -86,9 +97,7 @@
     </div>
 
     <script>
-      const priceStorageKey = "orilla-dental-service-prices-v1";
-      const customServicesStorageKey = "orilla-dental-custom-services-v1";
-      const removedServicesStorageKey = "orilla-dental-removed-services-v1";
+      const priceStorageKey = "orilla-dental-pricing-v2";
       const defaultServices = [
         { id: "tooth-removal", name: "Tooth removal", category: "General dentistry" },
         { id: "tooth-cleaning", name: "Tooth cleaning", category: "General dentistry" },
@@ -104,110 +113,112 @@
       const editPricesButton = document.querySelector("#edit-prices");
       const priceFormActions = document.querySelector("#price-form-actions");
       const addServicePanel = document.querySelector("#add-service-panel");
-      let removedServiceIds = loadRemovedServiceIds();
-      let customServices = loadCustomServices();
-      let services = getVisibleServices();
-      let prices = loadPrices();
+      const priceSearch = document.querySelector("#price-search");
+      const priceCategory = document.querySelector("#price-category");
+      const priceCount = document.querySelector("#price-count");
+      const actionsColumn = document.querySelector("#price-actions-column");
+      const message = document.querySelector("#price-save-status");
+      const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "PHP" });
+      let savedRevision;
+      let draft;
       let editing = false;
 
-      function loadCustomServices() {
+      function loadPricing() {
         try {
-          const parsed = JSON.parse(localStorage.getItem(customServicesStorageKey) || "[]");
-          return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.id === "string" && typeof item.name === "string" && typeof item.category === "string") : [];
-        } catch (error) {
-          console.error("Could not load custom services:", error);
-          return [];
-        }
-      }
-
-      function loadRemovedServiceIds() {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(removedServicesStorageKey) || "[]");
-          return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
-        } catch (error) {
-          console.error("Could not load removed services:", error);
-          return [];
-        }
-      }
-
-      function getVisibleServices() {
-        return [...defaultServices, ...customServices].filter((service) => !removedServiceIds.includes(service.id));
-      }
-
-      function loadPrices() {
-        try {
-          const saved = localStorage.getItem(priceStorageKey);
-          const parsed = saved ? JSON.parse(saved) : {};
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-            throw new TypeError("Saved service prices must be an object.");
+          savedRevision = localStorage.getItem(priceStorageKey);
+          if (savedRevision) {
+            const saved = JSON.parse(savedRevision);
+            if (!Array.isArray(saved.services) || !saved.prices) throw new Error("Invalid pricing data.");
+            return saved;
           }
-          return parsed;
+          const prices = JSON.parse(localStorage.getItem("orilla-dental-service-prices-v1") || "{}");
+          const custom = JSON.parse(localStorage.getItem("orilla-dental-custom-services-v1") || "[]");
+          const removed = JSON.parse(localStorage.getItem("orilla-dental-removed-services-v1") || "[]");
+          const services = [...defaultServices, ...(Array.isArray(custom) ? custom : [])].filter((item) =>
+            item && typeof item.id === "string" && typeof item.name === "string" && typeof item.category === "string"
+            && !(Array.isArray(removed) && removed.includes(item.id)));
+          return { services, prices: prices || {} };
         } catch (error) {
-          console.error("Could not load service prices:", error);
-          document.querySelector("#price-save-status").textContent =
-            "Saved prices could not be loaded. You can still enter prices and save them.";
-          return {};
+          console.error("Could not load pricing:", error);
+          message.textContent = "Pricing could not be loaded in this browser.";
+          editPricesButton.disabled = true;
+          return { services: [], prices: {} };
         }
+      }
+
+      function filterPrices() {
+        const query = priceSearch.value.trim().toLocaleLowerCase();
+        let shown = 0;
+        for (const row of priceList.querySelectorAll("[data-service]")) {
+          row.hidden = Boolean((priceCategory.value && row.dataset.category !== priceCategory.value)
+            || !row.dataset.service.includes(query));
+          if (!row.hidden) shown += 1;
+        }
+        priceList.querySelector(".pricing-empty").hidden = shown > 0;
+        priceCount.textContent = `${shown} ${shown === 1 ? "service" : "services"}`;
       }
 
       function renderPrices() {
         priceList.replaceChildren();
-        let currentCategory = "";
+        const previousCategory = priceCategory.value;
+        const categories = [...new Set(draft.services.map((item) => item.category))].sort((a, b) => a.localeCompare(b));
+        priceCategory.replaceChildren(new Option("All categories", ""), ...categories.map((category) => new Option(category, category)));
+        priceCategory.value = categories.includes(previousCategory) ? previousCategory : "";
+        actionsColumn.hidden = !editing;
 
-        services.forEach((service) => {
-          if (service.category !== currentCategory) {
-            currentCategory = service.category;
-            const heading = document.createElement("h2");
-            heading.className = "price-category-title";
-            heading.textContent = currentCategory;
-            priceList.append(heading);
-          }
-
-          const row = document.createElement("div");
-          row.className = "price-service-row";
-          const description = document.createElement("div");
-          description.className = "price-service-description";
-          const name = document.createElement("strong");
+        [...draft.services].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)).forEach((service) => {
+          const row = document.createElement("tr");
+          row.dataset.service = `${service.name} ${service.category}`.toLocaleLowerCase();
+          row.dataset.category = service.category;
+          const name = document.createElement("th");
+          name.scope = "row";
           name.textContent = service.name;
-          const price = prices[service.id];
-          const value = document.createElement("span");
-          value.className = "price-value";
-          value.textContent = typeof price === "number" && Number.isFinite(price)
-            ? new Intl.NumberFormat(undefined, { style: "currency", currency: "PHP" }).format(price)
-            : "Price not set";
-          description.append(name, value);
-
-          const inputLabel = document.createElement("label");
-          inputLabel.className = "price-input-label";
-          inputLabel.htmlFor = `price-${service.id}`;
-          inputLabel.textContent = "Price (PHP)";
-          const input = document.createElement("input");
-          input.id = `price-${service.id}`;
-          input.name = service.id;
-          input.type = "number";
-          input.min = "0";
-          input.step = "0.01";
-          input.placeholder = "Enter price";
-          input.value = typeof price === "number" && Number.isFinite(price) ? String(price) : "";
-          input.disabled = !editing;
-          inputLabel.append(input);
-          row.append(description, inputLabel);
+          const category = document.createElement("td");
+          category.textContent = service.category;
+          const amount = document.createElement("td");
+          amount.className = "amount-cell";
+          const price = draft.prices[service.id];
+          row.append(name, category, amount);
           if (editing) {
+            const input = document.createElement("input");
+            input.type = "number";
+            input.name = service.id;
+            input.min = "0";
+            input.step = "0.01";
+            input.placeholder = "Not set";
+            input.value = price ?? "";
+            input.setAttribute("aria-label", `Fee for ${service.name} in pesos`);
+            input.addEventListener("input", () => {
+              if (input.value === "") delete draft.prices[service.id];
+              else draft.prices[service.id] = input.valueAsNumber;
+            });
+            amount.append(input);
+            const actions = document.createElement("td");
             const remove = document.createElement("button");
             remove.type = "button";
-            remove.className = "cancel-btn remove-service-btn";
+            remove.className = "table-button is-danger";
             remove.textContent = "Remove";
             remove.setAttribute("aria-label", `Remove ${service.name}`);
             remove.addEventListener("click", () => {
-              removedServiceIds.push(service.id);
-              services = getVisibleServices();
-              delete prices[service.id];
+              draft.services = draft.services.filter((item) => item.id !== service.id);
+              delete draft.prices[service.id];
               renderPrices();
             });
-            row.append(remove);
+            actions.append(remove);
+            row.append(actions);
+          } else {
+            amount.textContent = Number.isFinite(price) ? currency.format(price) : "Not set";
+            amount.classList.toggle("workspace-muted", !Number.isFinite(price));
           }
           priceList.append(row);
         });
+        const empty = priceList.insertRow();
+        empty.className = "pricing-empty";
+        const cell = empty.insertCell();
+        cell.colSpan = editing ? 4 : 3;
+        cell.className = "workspace-empty";
+        cell.textContent = draft.services.length ? "No services match these filters." : "No services have been added.";
+        filterPrices();
       }
 
       function setEditing(nextEditing) {
@@ -219,10 +230,12 @@
       }
 
       editPricesButton.addEventListener("click", () => {
-        document.querySelector("#price-save-status").textContent = "";
+        message.textContent = "";
         setEditing(true);
-        document.querySelector("#price-list input")?.focus();
+        priceList.querySelector("tr:not([hidden]) input")?.focus();
       });
+      priceSearch.addEventListener("input", filterPrices);
+      priceCategory.addEventListener("change", filterPrices);
 
       document.querySelector("#add-service-toggle").addEventListener("click", () => {
         addServicePanel.hidden = !addServicePanel.hidden;
@@ -236,62 +249,71 @@
         const name = nameInput.value.trim();
         const category = categoryInput.value.trim();
         const amount = Number(priceInput.value);
-        if (!name || !category || priceInput.value === "" || !Number.isFinite(amount) || amount < 0) {
-          document.querySelector("#price-save-status").textContent = "Enter a name, category, and valid price to add the offer.";
+        if (!name || !category || priceInput.value === "" || !priceInput.checkValidity() || !Number.isFinite(amount)) {
+          message.textContent = "Enter a service name, category, and valid fee.";
           return;
         }
         const id = `custom-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
-        customServices.push({ id, name, category });
-        services = getVisibleServices();
-        prices[id] = amount;
+        draft.services.push({ id, name, category });
+        draft.prices[id] = amount;
         nameInput.value = "";
         categoryInput.value = "";
         priceInput.value = "";
-        document.querySelector("#price-save-status").textContent = "Offer added. Save prices to keep your changes.";
+        priceSearch.value = "";
+        priceCategory.value = "";
+        message.textContent = "Service added. Save prices to keep your changes.";
         renderPrices();
       });
 
       document.querySelector("#cancel-prices").addEventListener("click", () => {
-        prices = loadPrices();
-        customServices = loadCustomServices();
-        removedServiceIds = loadRemovedServiceIds();
-        services = getVisibleServices();
+        draft = loadPricing();
         setEditing(false);
-        document.querySelector("#price-save-status").textContent = "Changes cancelled.";
+        message.textContent = "Changes cancelled.";
       });
 
-      form.addEventListener("submit", (event) => {
+      form.noValidate = true;
+      form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!editing) return;
-
-        const nextPrices = {};
-        for (const service of services) {
-          const rawAmount = form.elements[service.id].value.trim();
-          if (rawAmount === "") continue;
-          const amount = Number(rawAmount);
-          if (!Number.isFinite(amount) || amount < 0) {
-            form.elements[service.id].focus();
-            return;
-          }
-          nextPrices[service.id] = amount;
-        }
-
-        try {
-          localStorage.setItem(priceStorageKey, JSON.stringify(nextPrices));
-          localStorage.setItem(customServicesStorageKey, JSON.stringify(customServices));
-          localStorage.setItem(removedServicesStorageKey, JSON.stringify(removedServiceIds));
-        } catch (error) {
-          console.error("Could not save service prices:", error);
-          document.querySelector("#price-save-status").textContent =
-            "Could not save prices in this browser. Please try again.";
+        const invalid = priceList.querySelector("input:invalid");
+        if (invalid) {
+          priceSearch.value = "";
+          priceCategory.value = "";
+          filterPrices();
+          invalid.reportValidity();
           return;
         }
-
-        prices = nextPrices;
-        setEditing(false);
-        document.querySelector("#price-save-status").textContent = "Prices saved.";
+        const saveButton = form.querySelector('[type="submit"]');
+        const save = () => {
+          if (localStorage.getItem(priceStorageKey) !== savedRevision) return false;
+          const revision = JSON.stringify(draft);
+          localStorage.setItem(priceStorageKey, revision);
+          savedRevision = revision;
+          return true;
+        };
+        saveButton.disabled = true;
+        try {
+          const saved = navigator.locks ? await navigator.locks.request(priceStorageKey, save) : save();
+          if (!saved) {
+            message.textContent = "Pricing changed in another view. Cancel editing to load the latest rates.";
+            return;
+          }
+          setEditing(false);
+          message.textContent = "Prices saved.";
+        } catch (error) {
+          console.error("Could not save service prices:", error);
+          message.textContent = "Could not save prices in this browser. Please try again.";
+        } finally {
+          saveButton.disabled = false;
+        }
       });
 
+      window.addEventListener("storage", (event) => {
+        if (event.key !== priceStorageKey || !priceList.isConnected || editing) return;
+        draft = loadPricing();
+        renderPrices();
+      });
+      draft = loadPricing();
       renderPrices();
     </script>
   </body>
