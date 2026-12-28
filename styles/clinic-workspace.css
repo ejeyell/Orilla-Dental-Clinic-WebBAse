@@ -1,3 +1,5 @@
+@import url("dental-chart.css");
+
 .clinic-workspace {
   container-type: inline-size;
   align-items: stretch;

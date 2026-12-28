@@ -4,6 +4,25 @@
   const recordTypes = { visit: "Completed visit", xray: "Image attachment", note: "General note", document: "Document", procedure: "Procedure note" };
   const entryTypes = ["visit", "note", "document"];
   const allFileFormats = "image/png,image/jpeg,image/webp,application/pdf,.docx,.txt";
+  // FDI numbers are arranged from the patient's right to the patient's left.
+  const quadrants = [
+    { name: "Upper right", permanent: "18 17 16 15 14 13 12 11", primary: "55 54 53 52 51" },
+    { name: "Upper left", permanent: "21 22 23 24 25 26 27 28", primary: "61 62 63 64 65" },
+    { name: "Lower right", permanent: "48 47 46 45 44 43 42 41", primary: "85 84 83 82 81" },
+    { name: "Lower left", permanent: "31 32 33 34 35 36 37 38", primary: "71 72 73 74 75" },
+  ];
+  const teeth = new Map();
+  for (const set of ["permanent", "primary"]) {
+    const types = ["Central incisor", "Lateral incisor", "Canine"];
+    if (set === "permanent") types.push("First premolar", "Second premolar");
+    types.push("First molar", "Second molar", "Third molar");
+    for (const { name, [set]: numbers } of quadrants) {
+      for (const number of numbers.split(" ")) {
+        const type = types[Number(number[1]) - 1];
+        teeth.set(number, { set, name, type, label: `Tooth ${number} · ${name} · ${type}` });
+      }
+    }
+  }
   let connection;
 
   function openDatabase() {
@@ -103,6 +122,49 @@
     return item;
   }
 
+  function toothLabel(number) {
+    return teeth.has(number) ? `Tooth ${number}` : "";
+  }
+
+  function fillToothPicker(select, number = "") {
+    if (!select.options.length) {
+      select.add(new Option("No specific tooth", ""));
+      for (const set of ["permanent", "primary"]) {
+        const group = element("optgroup");
+        group.label = set === "permanent" ? "Permanent teeth" : "Primary teeth";
+        for (const [id, tooth] of teeth) {
+          if (tooth.set === set) group.append(new Option(tooth.label, id));
+        }
+        select.append(group);
+      }
+    }
+    select.value = teeth.has(number) ? number : "";
+  }
+
+  function toothDrawing(type, lower) {
+    // Distinct crown and root outlines. The lower arch is reflected in CSS.
+    const outlines = {
+      incisor: "M10 34C12 24 13 3 18 3S24 24 26 34Q30 39 28 53Q27 57 18 57T8 53Q6 39 10 34Z",
+      canine: "M10 34C15 16 14 3 19 2C23 2 23 20 27 34Q32 38 28 50L19 58Q17 59 15 57L7 49Q4 38 10 34Z",
+      premolar: "M8 32C8 25 4 7 9 5C13 4 16 25 18 25C21 24 21 2 26 3C30 5 26 24 28 33C33 41 31 52 25 56Q21 59 17 55Q10 60 6 51Q2 40 8 32Z",
+      molar: (lower
+        ? "M5 32C6 20 1 5 6 4C11 2 14 25 18 26C23 24 25 2 30 4C35 6 29 24 31 33"
+        : "M5 32C5 24 1 7 5 5C10 3 12 25 14 23C16 18 14 6 18 5C22 4 21 23 23 23C25 22 27 3 32 5C35 7 30 25 31 33")
+        + "C36 40 34 53 29 55Q24 59 19 55Q14 59 8 56C2 54 0 40 5 32Z",
+    };
+    const shape = type.split(" ").pop().toLowerCase();
+    const grooves = {
+      incisor: "M10 35Q18 32 26 35M12 40L11 50M23 39L24 50",
+      canine: "M9 35Q18 31 27 35M18 40V52",
+      premolar: "M8 34Q18 31 28 34M10 50Q17 44 24 50M17 47V54",
+      molar: "M5 34Q18 30 31 34M8 49Q13 45 19 49Q23 45 28 49M19 49V54",
+    };
+    return `<svg viewBox="0 0 36 60" aria-hidden="true" focusable="false">
+      <path class="tooth-outline" d="${outlines[shape]}"/>
+      <path class="tooth-groove" d="${grooves[shape]}"/>
+    </svg>`;
+  }
+
   function filesFor(record) {
     if (Array.isArray(record.attachments)) return record.attachments;
     return record.attachment ? [{ ...record.attachment, id: "original-file" }] : [];
@@ -130,22 +192,25 @@
         || byReference.get(`installment:${event.loanId}`)
         || byReference.get(identity(event.patientName, event.contact));
       const id = event.patientId || owner?.id;
-      if (!patientId || id === patientId) entries.push({ ...event, patientId: id });
+      if (patientId && id !== patientId) continue;
+      const linked = event.appointmentId && patients.get(id)?.appointmentTeeth?.[event.appointmentId];
+      const tooth = event.eventType === "appointment" ? toothLabel(linked) : "";
+      entries.push({ ...event, patientId: id, details: [tooth, event.details].filter(Boolean).join(" · ") });
     }
     for (const record of records) {
       const patient = patients.get(record.patientId);
       const files = filesFor(record);
       entries.push({
         eventType: "record",
-        recordKind: record.kind,
+        recordKind: record.kind === "note" && record.tooth ? "tooth-note" : record.kind,
         hasFiles: files.length > 0,
         action: record.title,
-        category: recordTypes[record.kind] || "Chart entry",
+        category: record.kind === "note" && record.tooth ? "Tooth note" : recordTypes[record.kind] || "Chart entry",
         patientName: patient?.name || "Patient record",
         contact: patient?.contact || "",
         patientId: record.patientId,
         recordId: record.id,
-        details: [record.clinician, record.notes, ...files.map((file) => file.name)].filter(Boolean).join(" · "),
+        details: [toothLabel(record.tooth), record.clinician, record.notes, ...files.map((file) => file.name)].filter(Boolean).join(" · "),
         occurredAt: record.date,
         status: files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} attached` : "Recorded",
       });
@@ -196,6 +261,7 @@
     const profileForm = document.querySelector("#patient-profile-form");
     const entryForm = document.querySelector("#patient-entry-form");
     const procedureForm = document.querySelector("#procedure-note-form");
+    const linkForm = document.querySelector("#tooth-link-form");
     const imageDialog = document.querySelector("#patient-image-dialog");
     const imagePreview = imageDialog.querySelector("img");
     const downloadPreview = imageDialog.querySelector("[download]");
@@ -210,6 +276,10 @@
     let recordPatient = null;
     let procedurePatient = null;
     let editingProcedure = null;
+    let linkingRecord = null;
+    let dentalPatientId = null;
+    let dentition = "permanent";
+    let selectedTooth = "";
     let detailVersion = 0;
     let refreshVersion = 0;
     let autoTitle = "";
@@ -375,20 +445,33 @@
       }
     }
 
-    function openRecordForm(entry, kind = "visit") {
+    function openRecordForm(entry, kind = "visit", tooth = "") {
       if (!entry.id) return;
       recordPatient = entry;
       entryForm.reset();
       setClinicianOptions(entryForm, entry);
+      fillToothPicker(entryForm.elements.tooth, tooth);
       autoTitle = "";
       entryForm.elements.kind.value = kind;
       entryForm.elements.date.value = booking.dateKey();
-      entryForm.querySelector("h2").textContent = kind === "document" ? "Upload documents" : "Add a record";
       updateFilePicker();
+      updateNoteFields();
       announce("", false, entryForm.querySelector("[data-dialog-message]"));
       entryForm.closest("dialog").showModal();
       if (kind === "document") fileInput.focus();
+      else if (tooth) entryForm.elements[kind === "note" ? "notes" : "title"].focus();
       else entryForm.elements.kind.focus();
+    }
+
+    function updateNoteFields() {
+      const { kind, tooth, notes, title } = entryForm.elements;
+      const toothNote = kind.value === "note" && tooth.value;
+      const heading = kind.value === "document" ? "Upload documents"
+        : tooth.value ? (toothNote ? "Add note" : "Record procedure") : "Add a record";
+      entryForm.querySelector("h2").textContent = [heading, toothLabel(tooth.value)].filter(Boolean).join(" · ");
+      notes.required = Boolean(toothNote);
+      title.placeholder = toothNote ? "Optional title" : "";
+      kind.querySelector('[value="note"]').textContent = tooth.value ? "Tooth note" : "General note";
     }
 
     function openProcedureForm(entry, record = null) {
@@ -399,6 +482,7 @@
       procedureForm.querySelector("h2").textContent = record ? "Edit procedure note" : "Add procedure note";
       for (const field of ["title", "notes"]) procedureForm.elements[field].value = record?.[field] || "";
       setClinicianOptions(procedureForm, entry, record);
+      fillToothPicker(procedureForm.elements.tooth, record?.tooth);
       procedureForm.elements.date.value = record?.date || booking.dateKey();
       announce("", false, procedureForm.querySelector("[data-dialog-message]"));
       procedureForm.closest("dialog").showModal();
@@ -463,7 +547,8 @@
     }
 
     function manualRecord(record, showFiles = true, allowRemoveRecord = true, revealFiles) {
-      const row = historyRow(record.title, [formatDate(record.date), record.clinician].filter(Boolean).join(" · "), recordTypes[record.kind]);
+      const category = record.kind === "note" && record.tooth ? "Tooth note" : recordTypes[record.kind];
+      const row = historyRow(record.title, [toothLabel(record.tooth), formatDate(record.date), record.clinician].filter(Boolean).join(" · "), record.title === category ? "" : category);
       row.dataset.recordId = record.id;
       row.tabIndex = -1;
       if (record.notes) row.append(element("p", record.notes, "patient-note"));
@@ -481,8 +566,24 @@
           target?.focus({ preventScroll: true });
         }));
       }
-      if (allowRemoveRecord) row.append(removeRecordButton(record));
+      if (allowRemoveRecord) row.append(linkToothButton(record), removeRecordButton(record));
       return row;
+    }
+
+    function linkToothButton(record) {
+      const link = button(record.tooth ? "Change tooth" : "Link tooth", "table-button dialog-trigger tooth-link", () => {
+        if (!selected?.id) return;
+        linkingRecord = { record, profile: { ...selected } };
+        linkForm.querySelector("h2").textContent = record.tooth ? "Change linked tooth" : "Link a tooth";
+        linkForm.querySelector("#tooth-link-description").textContent = [selected.name, record.title, formatDate(record.date)].join(" · ");
+        fillToothPicker(linkForm.elements.tooth, record.tooth);
+        linkForm.elements.tooth.required = !record.tooth;
+        announce("", false, linkForm.querySelector("[data-dialog-message]"));
+        linkForm.closest("dialog").showModal();
+        linkForm.elements.tooth.focus();
+      });
+      link.setAttribute("aria-label", `${link.textContent} for ${record.title}`);
+      return link;
     }
 
     function removeRecordButton(record) {
@@ -536,6 +637,157 @@
       return reveal;
     }
 
+    function dentalChart(entry, records, focusTooth) {
+      const panel = element("section", "", "workspace-panel patient-section dental-chart");
+      panel.setAttribute("aria-labelledby", "dental-title");
+      const header = element("div", "", "workspace-heading-row");
+      const title = element("h3", "Dental chart");
+      title.id = "dental-title";
+      const switcher = element("div", "", "dentition-switch");
+      switcher.setAttribute("role", "group");
+      switcher.setAttribute("aria-label", "Teeth to display");
+      const diagram = element("div", "", "dental-diagram");
+      diagram.setAttribute("role", "toolbar");
+      diagram.setAttribute("aria-label", "Choose a tooth with the arrow keys, then press Enter");
+      diagram.addEventListener("keydown", (event) => {
+        const current = event.target.closest("[data-tooth]");
+        if (!current || event.altKey || event.ctrlKey || event.metaKey) return;
+        const controls = [...diagram.querySelectorAll("[data-tooth]")];
+        const index = controls.indexOf(current);
+        const half = controls.length / 2;
+        const moves = {
+          ArrowLeft: index - 1, ArrowRight: index + 1,
+          ArrowUp: index - half, ArrowDown: index + half,
+          Home: 0, End: controls.length - 1,
+        };
+        if (!Object.hasOwn(moves, event.key)) return;
+        event.preventDefault();
+        current.tabIndex = -1;
+        const next = controls[(moves[event.key] + controls.length) % controls.length];
+        next.tabIndex = 0;
+        next.focus();
+      });
+      const legend = element("div", "", "dental-legend");
+      const history = element("section", "", "tooth-detail");
+      history.id = "tooth-detail";
+      history.tabIndex = -1;
+      history.setAttribute("aria-labelledby", "tooth-heading");
+      const byTooth = new Map();
+      for (const record of records) {
+        if (!teeth.has(record.tooth)) continue;
+        if (!byTooth.has(record.tooth)) byTooth.set(record.tooth, []);
+        byTooth.get(record.tooth).push(record);
+      }
+      if (dentalPatientId !== entry.id) {
+        dentalPatientId = entry.id;
+        selectedTooth = "";
+        const numbers = [...byTooth.keys()];
+        dentition = numbers.length && numbers.every((id) => teeth.get(id).set === "primary") ? "primary" : "permanent";
+      }
+      const requested = focusTooth || records.find((record) => record.id === openedRecord)?.tooth;
+      if (teeth.has(requested)) {
+        selectedTooth = requested;
+        dentition = teeth.get(requested).set;
+      }
+
+      function showTooth(number, reveal = false) {
+        selectedTooth = number;
+        const tooth = teeth.get(number);
+        diagram.querySelectorAll("[data-tooth]").forEach((control, index) => {
+          control.setAttribute("aria-pressed", String(control.dataset.tooth === number));
+          control.tabIndex = (number ? control.dataset.tooth === number : index === 0) ? 0 : -1;
+        });
+        history.replaceChildren();
+        history.hidden = !tooth;
+        if (!tooth) return;
+        const heading = element("div", "", "workspace-heading-row");
+        const name = element("div");
+        const label = element("h4", toothLabel(number));
+        label.id = "tooth-heading";
+        name.append(label, element("p", `${tooth.name} · ${tooth.type}`, "workspace-muted"));
+        const actions = element("div", "", "tooth-actions");
+        actions.append(
+          button("Add note", "primary-btn dialog-trigger add-tooth-note", () => openRecordForm(entry, "note", number)),
+          button("Record procedure", "secondary-btn dialog-trigger record-treatment", () => openRecordForm(entry, "visit", number)),
+        );
+        heading.append(name, actions);
+        history.append(heading);
+        const items = byTooth.get(number) || [];
+        if (!items.length) history.append(element("p", "No procedures or notes linked to this tooth yet.", "workspace-muted"));
+        else {
+          history.append(element("h5", `Tooth history (${items.length})`));
+          showPreview(history, element("ul", "", "patient-history"), items, (record) => {
+            const category = record.kind === "note" ? "Tooth note" : record.kind === "visit" ? "Completed procedure" : recordTypes[record.kind];
+            const row = historyRow(record.title, [formatDate(record.date), record.clinician].filter(Boolean).join(" · "), record.title === category ? "" : category);
+            if (record.notes) row.append(element("p", record.notes, "patient-note"));
+            if (record.appointmentId) row.append(linkToothButton(record));
+            else row.append(button("View entry", "table-button", () => {
+              openedRecord = record.id;
+              renderDetails();
+            }));
+            return row;
+          });
+        }
+        history.append(button("Back to teeth", "table-button back-to-teeth", () => {
+          const active = diagram.querySelector('[aria-pressed="true"]');
+          diagram.querySelector('[tabindex="0"]').tabIndex = -1;
+          active.tabIndex = 0;
+          active.focus({ preventScroll: true });
+          active.scrollIntoView({ block: "center" });
+        }));
+        if (reveal) {
+          history.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      function draw() {
+        switcher.querySelectorAll("button").forEach((tab) => tab.setAttribute("aria-pressed", String(tab.dataset.set === dentition)));
+        diagram.replaceChildren();
+        diagram.dataset.set = dentition;
+        for (const quadrant of quadrants) {
+          const group = element("div", "", "dental-quadrant");
+          group.setAttribute("role", "group");
+          group.setAttribute("aria-label", quadrant.name);
+          group.append(element("span", quadrant.name, "quadrant-name"));
+          for (const number of quadrant[dentition].split(" ")) {
+            const tooth = teeth.get(number);
+            const count = byTooth.get(number)?.length || 0;
+            const control = button("", "tooth-button", () => showTooth(number, true));
+            control.dataset.tooth = number;
+            control.title = tooth.label;
+            control.setAttribute("aria-controls", history.id);
+            control.setAttribute("aria-label", `${tooth.label}, ${count} ${count === 1 ? "entry" : "entries"}`);
+            control.classList.toggle("has-records", count > 0);
+            control.innerHTML = toothDrawing(tooth.type, tooth.name.startsWith("Lower"));
+            control.append(element("span", number));
+            group.append(control);
+          }
+          diagram.append(group);
+        }
+        showTooth(selectedTooth);
+      }
+
+      for (const set of ["permanent", "primary"]) {
+        const tab = button(set === "permanent" ? "Permanent" : "Primary", "", () => {
+          if (dentition === set) return;
+          dentition = set;
+          selectedTooth = "";
+          draw();
+        });
+        tab.dataset.set = set;
+        if ([...byTooth.keys()].some((key) => teeth.get(key).set === set)) tab.classList.add("has-records");
+        switcher.append(tab);
+      }
+      header.append(title, switcher);
+      legend.append(element("span", "FDI numbering · Patient’s right and left"),
+        element("span", "Has records", "has-records"));
+      panel.append(header, element("p", "Select a tooth to review procedures or add a note.", "workspace-muted"),
+        diagram, legend, history);
+      draw();
+      return panel;
+    }
+
     function procedureSection(entry, records) {
       const panel = element("section", "", "workspace-panel patient-section procedure-notes-section");
       panel.setAttribute("aria-labelledby", "procedure-notes-title");
@@ -554,7 +806,7 @@
         const item = element("li", "", "procedure-note-card");
         item.dataset.recordId = record.id;
         item.tabIndex = -1;
-        const meta = [formatDate(record.date), record.clinician].filter(Boolean).join(" · ");
+        const meta = [toothLabel(record.tooth), formatDate(record.date), record.clinician].filter(Boolean).join(" · ");
         const actions = element("div", "", "procedure-note-actions");
         const edit = button("Edit note", "table-button dialog-trigger", () => openProcedureForm(entry, record));
         edit.setAttribute("aria-label", `Edit procedure note for ${record.title}`);
@@ -594,7 +846,7 @@
       return snapshot;
     }
 
-    async function renderDetails(scrollToChart = false) {
+    async function renderDetails(scrollToChart = false, focusTooth = "") {
       const version = ++detailVersion;
       clearPreviews();
       const entry = selected;
@@ -642,6 +894,17 @@
       const payments = section("Installments and payments");
       payments.classList.add("patient-payments-section");
       const visitRows = [];
+      const linkedVisits = [];
+      function addCompletedVisit(appointmentId, title, date, clinician, info) {
+        const tooth = entry.appointmentTeeth?.[appointmentId] || "";
+        const row = historyRow(title, [toothLabel(tooth), info].filter(Boolean).join(" · "), "Completed");
+        if (entry.id) {
+          const visit = { appointmentId, title, date, clinician, tooth, kind: "visit" };
+          row.append(linkToothButton(visit));
+          if (tooth) linkedVisits.push(visit);
+        }
+        visitRows.push({ date, row, completed: true });
+      }
       const procedures = [];
       const files = [];
       const paymentRows = [];
@@ -662,8 +925,10 @@
         if (kind === "appointment") {
           const status = item.requested && item.requestStatus !== "confirmed" ? (item.requestStatus === "declined" ? "Declined" : "Pending")
             : item.done ? "Completed" : item.notHere ? "Not here" : "Scheduled";
-          const info = [formatDate(item.date), booking.formatTime(item.time), item.dentistId ? booking.dentistName(settings, item.dentistId) : ""].filter(Boolean).join(" · ");
-          visitRows.push({ date: item.date || "", row: historyRow(item.reason || "Appointment", info, status), completed: item.done });
+          const clinician = item.dentistId ? booking.dentistName(settings, item.dentistId) : "";
+          const info = [formatDate(item.date), booking.formatTime(item.time), clinician].filter(Boolean).join(" · ");
+          if (status === "Completed") addCompletedVisit(item.id, item.reason || "Appointment", item.date || "", clinician, info);
+          else visitRows.push({ date: item.date || "", row: historyRow(item.reason || "Appointment", info, status) });
           if (status === "Scheduled" && item.date >= today && (!nextDate || item.date < nextDate)) nextDate = item.date;
         } else if (Number.isFinite(Number(item.amount)) && Number.isFinite(Number(item.paid))) {
           const balance = Math.max(0, Number(item.amount) - Number(item.paid));
@@ -681,7 +946,7 @@
         if (log.action === "Appointment finished" && log.appointmentId && !liveAppointmentIds.has(log.appointmentId) && !recoveredVisits.has(log.appointmentId)) {
           recoveredVisits.add(log.appointmentId);
           const date = log.appointmentDate || log.occurredAt.slice(0, 10);
-          visitRows.push({ date, row: historyRow(log.details || "Appointment", formatDate(date), "Completed"), completed: true });
+          addCompletedVisit(log.appointmentId, log.details || "Appointment", date, "", formatDate(date));
         }
       }
       const newestFirst = (a, b) => b.date.localeCompare(a.date);
@@ -698,6 +963,7 @@
       if (entry.notes) profile.append(element("p", entry.notes, "patient-note"));
       const chart = element("div", "", "patient-chart-grid");
       if (entry.id) {
+        detail.append(dentalChart(entry, [...records, ...linkedVisits].sort(newestFirst), focusTooth));
         chart.classList.add("has-profile");
         chart.append(procedureSection(entry, procedures));
       }
@@ -709,7 +975,11 @@
         if (detail.getBoundingClientRect().top > directory.getBoundingClientRect().top) detail.scrollIntoView({ block: "start" });
         else root.scrollTop = 0;
       }
-      if (openedRecord) {
+      if (focusTooth) {
+        const panel = detail.querySelector("#tooth-detail");
+        panel?.focus({ preventScroll: true });
+        panel?.querySelector(".workspace-heading-row")?.scrollIntoView({ block: "nearest" });
+      } else if (openedRecord) {
         const target = [...chart.querySelectorAll("[data-record-id]")].find((item) => item.dataset.recordId === openedRecord);
         if (target) {
           target.scrollIntoView({ block: "start" });
@@ -741,7 +1011,7 @@
       }
     }
 
-    for (const form of [profileForm, entryForm, procedureForm]) {
+    for (const form of [profileForm, entryForm, procedureForm, linkForm]) {
       form.querySelectorAll("[data-close-dialog]").forEach((item) => item.addEventListener("click", () => form.closest("dialog").close()));
     }
     newPatient.disabled = true;
@@ -749,6 +1019,8 @@
     search.addEventListener("input", renderDirectory);
     fileInput.accept = allFileFormats;
     entryForm.elements.kind.addEventListener("change", updateFilePicker);
+    entryForm.elements.kind.addEventListener("change", updateNoteFields);
+    entryForm.elements.tooth.addEventListener("change", updateNoteFields);
     fileInput.addEventListener("change", updateFilePicker);
     entryForm.querySelector("#clear-patient-files").addEventListener("click", () => {
       fileInput.value = "";
@@ -763,6 +1035,7 @@
       const profile = {
         id: current?.id || createId("PT"), updatedAt: new Date().toISOString(),
         clinicianId: current?.clinicianId || "", clinicianName: current?.clinicianName || "",
+        appointmentTeeth: current?.appointmentTeeth || {},
       };
       for (const name of ["name", "contact", "email", "birthDate", "notes"]) profile[name] = String(fields.get(name)).trim();
       const errorMessage = profileForm.querySelector("[data-dialog-message]");
@@ -783,15 +1056,59 @@
       } finally { submit.disabled = false; }
     });
 
+    linkForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!linkingRecord) return;
+      const { record, profile } = linkingRecord;
+      const tooth = linkForm.elements.tooth.value;
+      if (tooth && !teeth.has(tooth)) return;
+      const submit = linkForm.querySelector("[type=submit]");
+      submit.disabled = true;
+      try {
+        const updatedAt = new Date().toISOString();
+        if (record.appointmentId) {
+          const { key, sources, ...stored } = profile;
+          const appointmentTeeth = { ...profile.appointmentTeeth };
+          if (tooth) appointmentTeeth[record.appointmentId] = tooth;
+          else delete appointmentTeeth[record.appointmentId];
+          await saveProfile({ ...stored, updatedAt, appointmentTeeth }, profile);
+          const entry = entries.find((item) => item.id === profile.id);
+          if (entry) Object.assign(entry, { updatedAt, appointmentTeeth });
+        } else {
+          await transaction("records", "readwrite", (store, tx) => {
+            const stored = store.get(record.id);
+            stored.onsuccess = () => {
+              const latest = stored.result;
+              if (latest?.patientId !== profile.id || latest.updatedAt !== record.updatedAt) return tx.abort();
+              store.put({ ...latest, tooth, updatedAt });
+            };
+            return stored;
+          });
+          notifyChange();
+        }
+        linkForm.closest("dialog").close();
+        if (!root.isConnected || selected?.id !== profile.id) return;
+        announce(tooth ? `Linked to tooth ${tooth}.` : "Tooth link removed.");
+        renderDetails(false, tooth);
+      } catch (error) {
+        announce("Could not update the tooth link. Reopen the chart and try again.", true, linkForm.querySelector("[data-dialog-message]"));
+      } finally { submit.disabled = false; }
+    });
+
     entryForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!recordPatient?.id) return;
       const fields = new FormData(entryForm);
       const record = { id: createId("REC"), patientId: recordPatient.id, updatedAt: new Date().toISOString() };
-      for (const name of ["kind", "title", "date", "clinician", "notes"]) record[name] = String(fields.get(name)).trim();
+      for (const name of ["kind", "title", "date", "clinician", "notes", "tooth"]) record[name] = String(fields.get(name)).trim();
       const files = [...fileInput.files];
       if (!record.title && files.length) record.title = files[0].name.replace(/\.[^.]+$/, "").slice(0, 140) || recordTypes[record.kind];
       const errorMessage = entryForm.querySelector("[data-dialog-message]");
+      if (record.tooth && !teeth.has(record.tooth)) return announce("Select a valid tooth.", true, errorMessage);
+      if (record.kind === "note" && record.tooth) {
+        if (!record.notes) return announce("Enter a note for this tooth.", true, errorMessage);
+        if (!record.title) record.title = "Tooth note";
+      }
       if (!record.title || !entryTypes.includes(record.kind) || !booking.formatDate(record.date)) return announce("Choose a record type, title, and valid date.", true, errorMessage);
       const submit = entryForm.querySelector("[type=submit]");
       submit.disabled = true;
@@ -803,8 +1120,8 @@
         notifyChange();
         if (!root.isConnected) return;
         announce(files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} saved to the chart.` : "Patient record saved.");
-        openedRecord = record.id;
-        renderDetails();
+        openedRecord = record.tooth ? null : record.id;
+        renderDetails(false, record.tooth);
       } catch (error) {
         announce(error.name === "QuotaExceededError" ? "This browser does not have enough storage for the attachment." : error.message || "The record could not be saved.", true, errorMessage);
       } finally { submit.disabled = false; }
@@ -821,8 +1138,9 @@
         kind: "procedure",
         updatedAt: new Date().toISOString(),
       };
-      for (const field of ["title", "date", "clinician", "notes"]) note[field] = String(fields.get(field)).trim();
+      for (const field of ["title", "date", "clinician", "notes", "tooth"]) note[field] = String(fields.get(field)).trim();
       const errorMessage = procedureForm.querySelector("[data-dialog-message]");
+      if (note.tooth && !teeth.has(note.tooth)) return announce("Select a valid tooth.", true, errorMessage);
       if (!note.title || !note.notes || !booking.formatDate(note.date)) {
         return announce("Enter a procedure, a valid date, and instructions for the doctor.", true, errorMessage);
       }

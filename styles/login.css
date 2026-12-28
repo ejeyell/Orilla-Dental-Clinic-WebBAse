@@ -1,0 +1,108 @@
+.login-page {
+  --login-tint: linear-gradient(155deg, rgb(7 44 77 / 24%), rgb(8 33 54 / 56%));
+  position: relative;
+  isolation: isolate;
+  overflow: auto;
+  padding: clamp(14px, 4vh, 42px) clamp(12px, 4vw, 32px);
+  background: #1b425d;
+  color: var(--booking-text);
+}
+
+.login-page::before,
+.login-page::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.login-page::before {
+  inset: -20px;
+  background: url("../asset/image/clinic-exterior.jpg") center / cover no-repeat;
+  filter: blur(7px);
+}
+.login-page::after { inset: 0; background: var(--login-tint); }
+html[data-theme="dark"] .login-page {
+  --login-tint: linear-gradient(155deg, rgb(5 22 43 / 54%), rgb(4 16 32 / 76%));
+}
+
+.login-shell {
+  flex: 0 1 27rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: auto;
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: 24px;
+  border: 1px solid var(--booking-border);
+  background: var(--booking-surface);
+  box-shadow: 0 24px 80px rgb(3 18 38 / 30%), 0 5px 20px rgb(3 23 37 / 13%);
+  overflow-wrap: anywhere;
+}
+
+.login-brand {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--booking-border);
+}
+.login-brand img { display: block; border-radius: 50%; background: #fff; object-fit: contain; }
+.login-brand strong { display: block; font-size: 1.08rem; line-height: 1.22; letter-spacing: -.02em; }
+.login-brand span { display: block; font-size: .83rem; color: var(--booking-muted); margin-top: 3px; }
+.login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 22px; }
+.login-intro h1 { margin: 0; font-size: 1.8rem; line-height: 1.17; letter-spacing: -.035em; }
+.login-intro p { margin: 6px 0 2px; font-size: .9rem; color: var(--booking-muted); line-height: 1.5; }
+.login-field { display: grid; gap: 7px; min-width: 0; }
+.login-field label { font-weight: 650; font-size: .88rem; }
+.login-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--booking-border), var(--booking-muted) 20%);
+  background: var(--booking-muted-surface);
+  color: inherit;
+  font: inherit;
+}
+.login-field input:focus { outline: 2px solid var(--booking-accent); outline-offset: 1px; }
+.password-field { position: relative; min-width: 0; }
+.password-field input { padding-right: 50px; }
+#password-visibility {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset-block: 2px;
+  right: 2px;
+  width: 44px;
+  padding: 0;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--booking-muted);
+  cursor: pointer;
+}
+#password-visibility:hover { color: var(--booking-accent); background: var(--booking-selected); }
+#password-visibility svg { width: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; }
+#password-visibility[aria-pressed="false"] .eye-slash { display: none; }
+.login-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--booking-full-bg);
+  color: var(--booking-full);
+  font-size: .86rem;
+}
+.login-page .login-form .login-submit { margin: 4px 0 0; font-size: 1rem; }
+.login-footer { margin-top: 18px; text-align: center; font-size: .78rem; line-height: 1.5; color: var(--booking-muted); }
+.login-footer p { margin: 6px 0 0; }
+.login-footer strong { color: var(--booking-text); }
+@media (max-width: 420px), (max-height: 670px) {
+  .login-page { padding-block: 12px; }
+  .login-shell { padding: 20px; border-radius: 18px; }
+  .login-brand { padding-bottom: 14px; }
+  .login-brand img { width: 44px; height: 44px; }
+  .login-form { margin-top: 14px; gap: 13px; }
+  .login-intro h1 { font-size: 1.48rem; }
+  .login-footer { margin-top: 12px; }
+}

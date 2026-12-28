@@ -7,63 +7,63 @@
     <script src="../scripts/theme.js"></script>
     <script src="../scripts/auth.js"></script>
     <link rel="stylesheet" href="../styles/styles.css" />
+    <link rel="stylesheet" href="../styles/login.css" />
   </head>
   <body class="login-page">
-    <main class="login-shell">
-      <section class="login-visual" aria-label="Orilla Dental Clinic">
-        <div class="clinic-illustration" aria-hidden="true">
-          <div class="illustration-sun"></div>
-          <div class="illustration-building">
-            <div class="illustration-roof"></div>
-            <div class="illustration-sign">ORILLA<br />DENTAL CLINIC</div>
-            <div class="illustration-door"></div>
-            <div class="illustration-window"></div>
-          </div>
-          <div class="illustration-leaf leaf-one"></div>
-          <div class="illustration-leaf leaf-two"></div>
-          <div class="illustration-leaf leaf-three"></div>
+    <main class="login-shell" aria-labelledby="login-heading">
+      <header class="login-brand">
+        <img src="../asset/image/icon/dental-icon.png" width="52" height="52" alt="" />
+        <div><strong>Orilla Dental Clinic</strong><span>Dr. Raul A. Orilla</span></div>
+      </header>
+      <form class="login-form" id="login-form" method="post">
+        <div class="login-intro">
+          <h1 id="login-heading">Staff sign in</h1>
+          <p>Sign in to manage appointments and patient records.</p>
         </div>
-      </section>
-
-      <section class="login-content">
-        <div class="login-brand">
-          <strong>ORILLA DENTAL CLINIC</strong>
-          <span>Dr. Raul A. Orilla</span>
-          <small>D E N T I S T</small>
+        <div class="login-field">
+          <label for="admin-user">Username</label>
+          <input id="admin-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required />
         </div>
-
-        <div class="login-main">
-          <form class="login-form" id="login-form" method="post">
-            <h1>Admin Login</h1>
-            <p>Sign in to manage clinic appointments.</p>
-
-            <label for="admin-user">User</label>
-            <input id="admin-user" name="username" type="text" autocomplete="username" required />
-
-            <label for="admin-password">Password</label>
+        <div class="login-field">
+          <label for="admin-password">Password</label>
+          <div class="password-field">
             <input id="admin-password" name="password" type="password" autocomplete="current-password" required />
-
-            <label for="confirm-admin-password" hidden>Confirm password</label>
-            <input id="confirm-admin-password" name="confirmPassword" type="password" autocomplete="new-password" disabled hidden />
-
-            <p class="login-error" id="login-error" role="alert" hidden>Incorrect username or password.</p>
-
-            <button class="login-submit" type="submit">Continue</button>
-            <p class="demo-login-note">Admin username <strong>admin</strong></p>
-            <p class="login-security-note">Demo only: this browser-based login does not securely protect real patient information.</p>
-          </form>
+            <button type="button" id="password-visibility" aria-label="Show password" aria-controls="admin-password" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                <path class="eye-slash" d="M3 3l18 18" />
+              </svg>
+            </button>
+          </div>
         </div>
-      </section>
+        <div class="login-field" id="login-confirm" hidden>
+          <label for="confirm-admin-password">Confirm password</label>
+          <input id="confirm-admin-password" name="confirmPassword" type="password" autocomplete="new-password" disabled />
+        </div>
+        <p class="login-error" id="login-error" role="alert" hidden></p>
+        <button class="login-submit" type="submit">Sign in</button>
+      </form>
+      <footer class="login-footer">
+        <p>Demo username <strong>admin</strong></p>
+        <p>Use fictional patient data only. This prototype stores records in this browser.</p>
+      </footer>
     </main>
 
     <script>
       const demoUsername = "admin";
       const form = document.querySelector("#login-form");
       const errorMessage = document.querySelector("#login-error");
-      const confirmationLabel = form.querySelector('[for="confirm-admin-password"]');
+      const confirmationField = form.querySelector("#login-confirm");
       const confirmation = form.elements.confirmPassword;
       const submitButton = form.querySelector("[type=submit]");
       let setup = false;
+      const visibility = form.querySelector("#password-visibility");
+      visibility.addEventListener("click", () => {
+        const reveal = form.elements.password.type === "password";
+        form.elements.password.type = reveal ? "text" : "password";
+        visibility.setAttribute("aria-pressed", String(reveal));
+      });
 
       function showError(message) {
         errorMessage.textContent = message;
@@ -78,16 +78,15 @@
           submitButton.disabled = true;
           return;
         }
-        form.querySelector("h1").textContent = setup ? "Set up admin access" : "Admin Login";
+        form.querySelector("h1").textContent = setup ? "Set up admin access" : "Staff sign in";
         form.querySelector("h1 + p").textContent = setup
           ? "Choose a password of at least 8 characters for this browser."
-          : "Sign in to manage clinic appointments.";
+          : "Sign in to manage appointments and patient records.";
         form.elements.password.autocomplete = setup ? "new-password" : "current-password";
-        confirmationLabel.hidden = !setup;
-        confirmation.hidden = !setup;
+        confirmationField.hidden = !setup;
         confirmation.disabled = !setup;
         confirmation.required = setup;
-        submitButton.textContent = setup ? "Set password" : "Continue";
+        submitButton.textContent = setup ? "Set password" : "Sign in";
       }
       renderMode();
 
