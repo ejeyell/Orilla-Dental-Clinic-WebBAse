@@ -386,17 +386,6 @@ button {
   color: #7a7a7a;
 }
 
-.primary-btn {
-  border: 0;
-  background: linear-gradient(180deg, #0a75c2 0%, #0b5ea2 100%);
-  color: #fff;
-  font-weight: 700;
-  border-radius: 8px;
-  padding: 12px 18px;
-  box-shadow: 0 3px 0 rgba(5, 77, 134, 0.28);
-  cursor: pointer;
-}
-
 .appointments-table {
   width: 100%;
   border-collapse: collapse;
@@ -529,8 +518,7 @@ button {
   background: #edfff2;
 }
 
-.edit-btn,
-.cancel-btn {
+.edit-btn {
   border: 1px solid #2d62d9;
   background: #fff;
   color: #2d62d9;
@@ -541,8 +529,7 @@ button {
   cursor: pointer;
 }
 
-.edit-btn:hover,
-.cancel-btn:hover {
+.edit-btn:hover {
   background: #eef4ff;
 }
 
@@ -602,48 +589,6 @@ button {
 
 .appointment-dialog form > label[hidden] {
   display: none;
-}
-
-.edit-presence-btn {
-  align-self: flex-start;
-  border: 1px solid #398c57;
-  border-radius: 7px;
-  padding: 8px 11px;
-  background: #fff;
-  color: #287646;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.edit-presence-btn:hover {
-  background: #edfff2;
-}
-
-.edit-presence-btn.is-not-here {
-  border-color: #d9425c;
-  background: #fff;
-  color: #bd2f49;
-}
-
-.edit-presence-btn.is-not-here:hover {
-  background: #fff0f2;
-}
-
-.remove-appointment-btn {
-  align-self: flex-start;
-  border: 1px solid #d9425c;
-  border-radius: 7px;
-  padding: 8px 11px;
-  background: #fff;
-  color: #bd2f49;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.remove-appointment-btn:hover {
-  background: #fff0f2;
 }
 
 .appointment-dialog input:not([type="checkbox"]) {
@@ -714,12 +659,7 @@ button {
   outline: 2px solid var(--booking-accent);
   outline-offset: 2px;
 }
-.dialog-actions .loan-delete-dialog-btn { border-color: #c53c4f; color: #b52f42; }
-.dialog-actions .loan-delete-dialog-btn:hover { background: #fff0f2; }
-
 .dialog-description { margin: 0; color: var(--booking-muted); font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
-.appointment-dialog .dialog-danger { background: #a1273c; box-shadow: 0 3px 0 #771b2b; }
-
 .all-appointments-main {
   gap: 16px;
 }
@@ -901,22 +841,6 @@ button {
 
 .appointment-date-link:hover {
   text-decoration: underline;
-}
-
-.all-appointment-edit-btn {
-  border: 1px solid #2d62d9;
-  border-radius: 6px;
-  padding: 5px 9px;
-  color: #2d62d9;
-  background: #fff;
-  font-size: 0.76rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.all-appointment-edit-btn:hover {
-  background: #eef4ff;
 }
 
 .all-appointments-empty {
@@ -1947,10 +1871,6 @@ button {
 }
 
 .request-view-tabs { display: flex; align-items: center; gap: 6px; }
-.request-view-tab { min-height: 38px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 7px; padding: 7px 12px; background: transparent; color: #64748b; font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; }
-.request-view-tab span { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #e2e8f0; color: #475569; font-size: .72rem; text-align: center; }
-.request-view-tab.is-selected { border-color: #dbeafe; background: #eff6ff; color: #1d4ed8; }
-.request-view-tab.is-selected span { background: #dbeafe; color: #1d4ed8; }
 .requests-main { gap: 16px; }
 .requests-panel { flex: 1; min-height: 0; overflow: auto; padding: 18px; border: 1px solid #e0e2e5; border-radius: 10px; background: #fff; }
 .requests-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #e8edf1; }
@@ -1968,13 +1888,6 @@ button {
 .online-request-details p { min-width: 0; margin: 0; overflow-wrap: anywhere; color: #64748b; font-size: .79rem; line-height: 1.5; }
 .online-request-details strong { color: #475569; }
 .online-request-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: 7px; }
-.request-confirm-btn,.request-decline-btn,.request-reopen-btn { min-height: 36px; border: 1px solid transparent; border-radius: 7px; padding: 7px 11px; font: inherit; font-size: .77rem; font-weight: 700; cursor: pointer; }
-.request-confirm-btn { background: #16803c; color: #fff; }
-.request-confirm-btn:hover { background: #116a32; }
-.request-decline-btn { border-color: #f0c6c3; background: #fff; color: #a33730; }
-.request-decline-btn:hover { background: #fff4f2; }
-.request-reopen-btn { border-color: #cbd5e1; background: #fff; color: #475569; }
-.request-reopen-btn:hover { background: #f1f5f9; }
 .requests-empty { margin: 0; padding: 42px 18px; color: #718096; font-size: .9rem; text-align: center; }
 .appointment-status.status-request-pending { background: #fff7e6; color: #975a16; }
 .appointment-status.status-request-declined { background: #fff0ef; color: #a33730; }
@@ -2184,14 +2097,6 @@ html[data-theme="dark"] .online-request-details strong { color: #cbd5e1; }
 html[data-theme="dark"] .request-status-tag.status-pending { background: #42351e; color: #fcd78a; }
 html[data-theme="dark"] .request-status-tag.status-confirmed { background: #173b2a; color: #a7f3c0; }
 html[data-theme="dark"] .request-status-tag.status-declined { background: #452629; color: #fecaca; }
-html[data-theme="dark"] .request-view-tab { color: #a9b7c9; }
-html[data-theme="dark"] .request-view-tab span { background: #334155; color: #cbd5e1; }
-html[data-theme="dark"] .request-view-tab.is-selected { border-color: #1e3a8a; background: #172554; color: #bfdbfe; }
-html[data-theme="dark"] .request-view-tab.is-selected span { background: #1e3a8a; color: #dbeafe; }
-html[data-theme="dark"] .request-decline-btn,
-html[data-theme="dark"] .request-reopen-btn { border-color: #475569; background: #1e293b; color: #cbd5e1; }
-html[data-theme="dark"] .request-decline-btn:hover,
-html[data-theme="dark"] .request-reopen-btn:hover { background: #334155; }
 html[data-theme="dark"] .appointment-status.status-request-pending { background: #42351e; color: #fcd78a; }
 html[data-theme="dark"] .appointment-status.status-request-declined { background: #452629; color: #fecaca; }
 html[data-theme="dark"] .appointment-status.status-request-confirmed { background: #173b2a; color: #a7f3c0; }
@@ -2211,7 +2116,6 @@ html[data-theme="dark"] .summary-label { color: #334155; }
 .settings-card { container-type: inline-size; }
 .settings-card .settings-note { color: var(--booking-muted); }
 .settings-card .booking-settings-form input { color: var(--booking-text); }
-.settings-card .primary-btn { min-height: 42px; padding: 9px 14px; font-size: .84rem; line-height: 1.3; }
 .appearance-card { display: grid; gap: 16px; }
 .settings-security-note { padding: 0 2px 10px; }
 .booking-settings-card, .dentist-roster { display: grid; gap: 14px; }
@@ -2231,7 +2135,6 @@ html[data-theme="dark"] .summary-label { color: #334155; }
 }
 .dentist-roster li div { display: grid; gap: 2px; min-width: 0; color: var(--booking-text); font-size: .86rem; overflow-wrap: anywhere; }
 .dentist-roster li span { color: var(--booking-muted); font-size: .75rem; }
-.dentist-roster .cancel-btn { margin: 0; padding: 6px 9px; font-size: .76rem; }
 .booking-settings-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .booking-settings-form label { display: grid; gap: 5px; color: var(--booking-muted); font-size: .82rem; font-weight: 650; }
 .booking-settings-form input {
@@ -2290,7 +2193,6 @@ html[data-theme="dark"] .summary-label { color: #334155; }
 .request-dentist-label { display: grid; gap: 5px; color: var(--booking-muted); font-size: .8rem; font-weight: 700; }
 .request-dentist-label, .online-request-actions .booking-availability, .request-reopen-btn, .request-schedule-link { grid-column: 1 / -1; }
 .request-schedule-link { color: var(--booking-accent); font-size: .78rem; font-weight: 650; }
-.online-request-actions button:disabled { opacity: .55; cursor: default; }
 .online-request-heading h2 { overflow-wrap: anywhere; }
 .requests-toolbar { flex-wrap: wrap; }
 .requests-panel > .booking-feedback { margin-top: 12px; }
@@ -2311,72 +2213,121 @@ html[data-theme="dark"] .summary-label { color: #334155; }
   .online-request-details { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
 }
 
-/* Consistent action hierarchy across forms, tables and account screens. */
+/* Shared actions inherit the clinic's light and dark booking palette. */
+body [hidden] { display: none !important; }
 body :is(.primary-btn, .secondary-btn, .cancel-btn, .table-button, .request-view-tab,
   .all-appointment-edit-btn, .request-confirm-btn, .request-decline-btn, .request-reopen-btn,
-  .edit-presence-btn, .remove-appointment-btn, .login-submit, .workspace-tabs button) {
+  .edit-presence-btn, .remove-appointment-btn, .login-submit, .workspace-tabs :where(button)) {
+  --action-tint: var(--booking-accent);
+  --action-fill: var(--booking-surface);
+  --action-ink: var(--booking-text);
+  --action-edge: color-mix(in srgb, var(--booking-border), var(--booking-muted) 15%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
-  padding: 9px 14px;
-  gap: 7px;
-  line-height: 1.32;
-  font-weight: 650;
+  margin: 0;
+  padding: 9px 15px;
+  gap: 8px;
+  border: 1px solid var(--action-edge);
   border-radius: 10px;
+  background: var(--action-fill);
+  color: var(--action-ink);
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.32;
+  text-align: center;
   text-decoration: none;
   white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-body [hidden] { display: none !important; }
-body :is(.primary-btn, .login-submit) {
-  background: linear-gradient(165deg, #1475bc, #125eaa);
-  border: 1px solid #115fa6;
-  color: white;
-  box-shadow: inset 0 1px rgb(255 255 255 / 15%), 0 2px 5px rgb(10 75 134 / 17%);
+
+body :is(.primary-btn, .login-submit, .request-confirm-btn) {
+  --action-fill: var(--action-tint);
+  --action-ink: var(--booking-surface);
+  --action-edge: var(--action-tint);
+  padding-inline: 18px;
+  box-shadow: inset 0 1px rgb(255 255 255 / 14%), 0 2px 4px rgb(7 44 77 / 14%);
 }
-body :is(.primary-btn, .login-submit, .request-confirm-btn):hover:not(:disabled) {
-  filter: brightness(.94);
-  box-shadow: 0 3px 8px rgb(10 63 116 / 22%);
+body .appointment-dialog .dialog-danger { --action-tint: var(--booking-full); }
+body :is(.table-button, .workspace-tabs button, .request-view-tab, .online-request-actions button,
+  .all-appointment-edit-btn, .dentist-roster .cancel-btn) {
+  padding: 8px 12px;
+  font-size: .84rem;
 }
-body :is(.cancel-btn, .secondary-btn, .all-appointment-edit-btn, .request-reopen-btn) {
-  border: 1px solid var(--booking-border);
-  background: var(--booking-surface);
-  color: var(--booking-text);
-  margin: 0;
+body :is(.secondary-btn, .table-button.is-primary, .table-button[aria-expanded="true"],
+  .table-button[aria-pressed="true"], .request-view-tab[aria-pressed="true"], .workspace-tabs button[aria-pressed="true"]) {
+  --action-fill: var(--booking-selected);
+  --action-ink: var(--action-tint);
+  --action-edge: color-mix(in srgb, var(--action-tint) 38%, var(--action-fill));
 }
-body :is(.table-button, .cancel-btn, .secondary-btn, .all-appointment-edit-btn, .request-reopen-btn, .dialog-close, .workspace-tabs button, .nav-toggle):hover:not(:disabled) {
-  border-color: var(--booking-accent);
-  color: var(--booking-accent);
-  background-color: var(--booking-selected);
+body :is(.table-button.is-danger, .loan-delete-dialog-btn, .remove-appointment-btn,
+  .request-decline-btn, .edit-presence-btn.is-not-here) {
+  --action-tint: var(--booking-full);
+  --action-fill: var(--booking-full-bg);
+  --action-ink: var(--action-tint);
+  --action-edge: color-mix(in srgb, var(--action-tint) 24%, var(--action-fill));
 }
-body .appointment-dialog .dialog-danger { background: #ab2a41; border-color: #972339; box-shadow: 0 2px 5px rgb(130 26 45 / 16%); }
-body :is(.table-button.is-danger, .loan-delete-dialog-btn, .remove-appointment-btn, .request-decline-btn, .edit-presence-btn.is-not-here) {
-  color: var(--booking-full);
-  border-color: color-mix(in srgb, var(--booking-full) 28%, var(--booking-surface));
-  background: var(--booking-surface);
+body .edit-presence-btn:not(.is-not-here) {
+  --action-tint: var(--booking-open);
+  --action-fill: var(--booking-open-bg);
+  --action-ink: var(--action-tint);
+  --action-edge: color-mix(in srgb, var(--action-tint) 35%, var(--action-fill));
 }
-body :is(.table-button.is-danger, .loan-delete-dialog-btn, .remove-appointment-btn, .request-decline-btn, .edit-presence-btn.is-not-here):hover:not(:disabled) {
-  color: var(--booking-full);
-  background: var(--booking-full-bg);
-  border-color: var(--booking-full);
+
+body .request-view-tabs { flex-wrap: wrap; }
+body :is(.workspace-tabs button, .request-view-tab)[aria-pressed="false"] {
+  --action-ink: var(--booking-muted);
+  --action-fill: transparent;
+  --action-edge: transparent;
 }
-body .edit-presence-btn:not(.is-not-here) { color: var(--booking-open); background: var(--booking-open-bg); }
-body .edit-presence-btn:not(.is-not-here):hover { border-color: var(--booking-open); }
-body .dialog-actions > :is(button, a), body .dialog-tools > button, body .login-form .login-submit { min-height: 48px; }
+body :is(.workspace-tabs button, .request-view-tab) > span {
+  min-width: 1.6em;
+  padding: 2px 6px;
+  border-radius: 1em;
+  color: var(--booking-muted);
+  background: var(--booking-muted-surface);
+  font-size: .76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+body :is(.workspace-tabs button, .request-view-tab)[aria-pressed="true"] > span {
+  background: var(--booking-accent);
+  color: var(--booking-surface);
+}
+
+@media (hover: hover) {
+  body :is(.table-button, .cancel-btn, .secondary-btn, .all-appointment-edit-btn,
+    .request-view-tab, .workspace-tabs button, .request-reopen-btn, .edit-presence-btn,
+    .remove-appointment-btn, .request-decline-btn):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--action-tint) 9%, var(--action-fill));
+    color: var(--action-tint);
+    border-color: var(--action-tint);
+  }
+  body :is(.primary-btn, .login-submit, .request-confirm-btn):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--action-fill) 82%, var(--booking-text));
+    box-shadow: 0 3px 8px rgb(7 44 77 / 20%);
+  }
+  body :is(.dialog-close, .nav-toggle):hover {
+    color: var(--booking-accent);
+    border-color: currentColor;
+    background: var(--booking-selected);
+  }
+}
+body :is(.dialog-actions, .dialog-tools) > :is(button, a), body .login-form .login-submit { min-height: 48px; }
 body .login-form .login-submit { width: 100%; margin-bottom: 14px; }
 body .dialog-close { border-radius: 50%; }
-body :is(.clinic-status-option, .text-size-option, .request-view-tab) { border-radius: 10px; }
-body .request-view-tabs { flex-wrap: wrap; }
-body button:disabled { cursor: default; filter: none; box-shadow: none; }
-body .main-panel :is(.table-button, .workspace-tabs button) { min-height: 44px; padding: 8px 12px; font-size: .82rem; border-radius: 10px; }
-body .main-panel :is(.primary-btn, .secondary-btn, .cancel-btn) { min-height: 44px; font-size: .86rem; border-radius: 10px; }
-body .main-panel .workspace-tabs button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--booking-accent); }
-body :is(#new-patient, #add-loan, #add-appointment, #add-service-toggle, .procedure-notes-header .primary-btn, .profile-actions .secondary-btn)::before {
+body :is(.clinic-status-option, .text-size-option) { border-radius: 10px; }
+body button:disabled { cursor: not-allowed; box-shadow: none; }
+@media (forced-colors: active) {
+  :is(.workspace-tabs button, .request-view-tab)[aria-pressed="true"] { border-color: Highlight; }
+}
+
+body :is(#new-patient, #new-follow-up, #add-loan, #add-appointment, #add-service-toggle,
+  .procedure-notes-header .primary-btn, .profile-actions .secondary-btn)::before {
   content: "";
   width: 14px;
   height: 14px;

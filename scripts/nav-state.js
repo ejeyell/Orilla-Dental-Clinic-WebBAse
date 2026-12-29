@@ -42,6 +42,7 @@
   window[routerKey] = true;
 
   const iconMarkup = {
+    followUps: '<path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7zM9.5 20a3 3 0 0 0 5 0M12 2v1"/>',
     appointments: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 9.5h17M8 14h3m-3 3h7"/>',
     allAppointments: '<path d="M8 5h12M8 12h12M8 19h12"/><path d="m3 5 1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/>',
     requests: '<path d="M4 5.5h16v13H4z"/><path d="m4.5 7 7.5 6 7.5-6M8 3.5v2m8-2v2"/>',
@@ -84,12 +85,42 @@
   });
 
   const linkIcons = {
+    "follow-ups.html": "followUps",
     "index.html": "appointments", "all-appointments.html": "allAppointments", "requests.html": "requests",
     "price-offer.html": "prices", "loan-customers.html": "installments", "patients.html": "customers",
     "history.html": "history", "controls.html": "controls", "dentist-settings.html": "dentists", "settings.html": "settings",
   };
   const menu = document.querySelector(".nav-menu");
   const sidebar = menu.closest(".sidebar");
+  let followUps = menu.querySelector('a[href="follow-ups.html"]');
+  if (!followUps) {
+    followUps = document.createElement("a");
+    followUps.href = "follow-ups.html";
+    followUps.className = "nav-item request-nav-item";
+    followUps.textContent = "Follow-ups";
+    menu.querySelector('a[href="requests.html"]').after(followUps);
+  }
+  const dueCount = document.createElement("span");
+  dueCount.className = "nav-count";
+  dueCount.hidden = true;
+  followUps.append(dueCount);
+  async function refreshDueCount() {
+    try {
+      const profiles = await window.clinicPatients.followUpList();
+      const today = window.clinicBooking.dateKey();
+      const count = profiles.reduce((sum, profile) => sum +
+        profile.followUps.filter((task) => !task.completed && task.date <= today).length, 0);
+      dueCount.textContent = String(count);
+      dueCount.setAttribute("aria-label", `${count} follow-ups due today or overdue`);
+      dueCount.hidden = !count;
+    } catch { dueCount.hidden = true; }
+  }
+  window.addEventListener("clinic:follow-ups-changed", refreshDueCount);
+  window.addEventListener("storage", (event) => {
+    if (event.key === window.clinicPatients.changeKey || event.key === null) refreshDueCount();
+  });
+  window.clinicBooking.watchDay(menu, refreshDueCount);
+  refreshDueCount();
   if (!menu.querySelector('a[href="dentist-settings.html"]')) {
     const dentists = document.createElement("a");
     dentists.href = "dentist-settings.html";

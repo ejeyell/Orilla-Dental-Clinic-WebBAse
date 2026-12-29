@@ -80,6 +80,7 @@
                   <select id="history-type">
                     <option value="all">All activity</option>
                     <option value="appointment">Appointments</option>
+                    <option value="follow-up">Follow-ups</option>
                     <option value="loan">Installments</option>
                     <option value="payment">Payments</option>
                     <option value="record">Chart entries</option>
@@ -144,6 +145,7 @@
         <div class="dialog-actions">
           <button class="cancel-btn" type="submit">Close</button>
           <a class="table-button" id="history-open-appointment" data-admin-route hidden>Open appointment</a>
+          <a class="table-button" id="history-open-follow-ups" data-admin-route hidden>Open follow-ups</a>
           <a class="primary-btn" id="history-open-chart" data-admin-route hidden>Open patient chart</a>
         </div>
       </form>
@@ -181,7 +183,7 @@
       const detailDialog = document.querySelector("#history-detail-dialog");
       const booking = window.clinicBooking;
       const installmentKey = "orilla-dental-loan-customers-v1";
-      const activityLabels = { appointment: "Appointment", loan: "Installment", payment: "Payment", record: "Chart entry" };
+      const activityLabels = { appointment: "Appointment", "follow-up": "Follow-up", loan: "Installment", payment: "Payment", record: "Chart entry" };
       const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "PHP" });
       const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
       let rows = [];
@@ -302,6 +304,8 @@
         note.textContent = entry.details || "";
         note.hidden = !entry.details;
         setDetailLink("#history-open-chart", patientLink(entry));
+        setDetailLink("#history-open-follow-ups", entry.eventType === "follow-up"
+          ? `follow-ups.html?patient=${encodeURIComponent(entry.patientId)}` : "");
         setDetailLink("#history-open-appointment", entry.appointmentDate && entry.appointmentId
           ? `index.html?date=${encodeURIComponent(entry.appointmentDate)}&edit=${encodeURIComponent(entry.appointmentId)}` : "");
         detailDialog.showModal();

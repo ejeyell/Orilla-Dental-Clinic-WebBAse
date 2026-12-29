@@ -177,6 +177,7 @@
     merged.updatedAt = new Date().toISOString();
     merged.links = [...new Set([...patientLinks(target), ...patientLinks(source), source.key,
       identity(target.name, contact)].filter(Boolean))];
+    merged.followUps = [...(target.followUps || []), ...(source.followUps || [])];
     for (const field of ["birthDate", "email"]) merged[field] ||= source[field] || "";
     if (!target.clinicianId && source.clinicianId) {
       merged.clinicianId = source.clinicianId;
@@ -230,6 +231,7 @@
       profiles.put(merged);
     });
     notifyChange();
+    if (source.followUps?.length) window.dispatchEvent(new Event("clinic:follow-ups-changed"));
   }
 
   function element(tag, value = "", className = "") {
@@ -426,6 +428,69 @@
     catch (error) { /* The record is already in IndexedDB. */ }
   }
 
+  async function followUpList() {
+    const profiles = await transaction("profiles", "readonly", (store) => store.getAll());
+    return profiles.map(({ id, name, contact = "", clinicianId = "", clinicianName = "", followUps = [], links = [] }) =>
+      ({ id, name, contact, clinicianId, clinicianName, followUps, links }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }
+
+  async function saveFollowUp(patientId, fields, original = null) {
+    const date = fields.date;
+    const reason = String(fields.reason || "").trim().replace(/\s+/g, " ");
+    const notes = String(fields.notes || "").trim();
+    const completed = Boolean(fields.completed);
+    if (!patientId) throw new Error("Choose a saved patient profile.");
+    if (!window.clinicBooking.formatDate(date)) throw new Error("Enter a valid follow-up date.");
+    if (!reason) throw new Error("Enter a reason for the follow-up.");
+
+    let saved;
+    let issue;
+    try {
+      // Read and update in one transaction so another tab's edits cannot be overwritten.
+      await transaction("profiles", "readwrite", (store) => {
+        const read = store.get(patientId);
+        read.onsuccess = () => {
+          const profile = read.result;
+          if (!profile) {
+            issue = "This patient profile is no longer available. Refresh and choose the current profile.";
+            return;
+          }
+          const tasks = profile.followUps ||= [];
+          const index = original ? tasks.findIndex((item) => item.id === original.id) : -1;
+          const current = tasks[index];
+          if (original && (!current || current.updatedAt !== original.updatedAt)) {
+            issue = "This follow-up changed in another tab. Reopen it to see the latest details.";
+            return;
+          }
+          if (!completed && tasks.some((item) => item !== current && !item.completed && item.date === date
+            && item.reason.toLocaleLowerCase() === reason.toLocaleLowerCase())) {
+            issue = "This patient already has an open follow-up for that date and reason. Edit it or choose another date.";
+            return;
+          }
+          const updatedAt = new Date(Math.max(Date.now(), (Date.parse(profile.updatedAt) || 0) + 1)).toISOString();
+          saved = {
+            id: current?.id || createId("FU"), date, reason, notes, completed, updatedAt,
+            completedAt: completed ? current?.completedAt || updatedAt : null,
+          };
+          if (current) tasks[index] = saved;
+          else tasks.push(saved);
+          profile.updatedAt = updatedAt;
+          store.put(profile);
+        };
+        return read;
+      });
+    } catch (error) {
+      throw new Error(error.name === "QuotaExceededError"
+        ? "This browser has insufficient storage for the follow-up."
+        : "Could not save the follow-up in this browser. Refresh and try again.");
+    }
+    if (issue) throw new Error(issue);
+    notifyChange();
+    window.dispatchEvent(new Event("clinic:follow-ups-changed"));
+    return saved;
+  }
+
   async function readActivity(events, patientId) {
     const profiles = await transaction("profiles", "readonly", (store) => store.getAll());
     const patients = new Map(profiles.map((profile) => [profile.id, profile]));
@@ -438,6 +503,17 @@
     const records = await transaction("records", "readonly", (store) => patientId
       ? store.index("patient").getAll(patientId) : store.getAll());
     const entries = [];
+    for (const profile of patient ? [patient] : profiles) {
+      for (const task of profile.followUps || []) {
+        const due = window.clinicBooking.formatDate(task.date, { dateStyle: "medium" });
+        entries.push({
+          eventType: "follow-up", action: task.reason, occurredAt: task.updatedAt,
+          patientId: profile.id, patientName: profile.name, contact: profile.contact,
+          details: [`Due ${due}`, profile.clinicianName, task.notes].filter(Boolean).join(" · "),
+          status: task.completed ? "Completed" : "Open",
+        });
+      }
+    }
     for (const event of events) {
       // Prefer explicit links over demographics, which can change after a visit.
       const owner = byReference.get(`appointment:${event.appointmentId}`)
@@ -1507,16 +1583,23 @@
       const heading = element("div", "", "workspace-heading-row");
       heading.append(element("h3", "Chart summary"));
       if (entry.id) {
+        const actions = element("div", "", "workspace-header-actions");
+        const followUpLink = element("a", "Follow-ups", "table-button");
+        followUpLink.href = `follow-ups.html?patient=${encodeURIComponent(entry.id)}`;
+        followUpLink.dataset.adminRoute = "";
         const historyLink = element("a", "View history", "table-button is-primary chart-history-link");
         historyLink.href = `history.html?patient=${encodeURIComponent(entry.id)}`;
         historyLink.dataset.adminRoute = "";
-        heading.append(historyLink);
+        actions.append(followUpLink, historyLink);
+        heading.append(actions);
       }
       const fields = element("dl", "", "chart-summary-list");
       const latest = visitRows.find((visit) => visit.completed)?.date;
+      const nextDue = (entry.followUps || []).filter((task) => !task.completed).map((task) => task.date).sort()[0];
       for (const [label, value] of [
         ["Last completed visit", latest ? formatDate(latest) : "None yet"],
         ["Next appointment", nextDate ? formatDate(nextDate) : "None scheduled"],
+        ...(entry.id ? [["Next follow-up", nextDue ? formatDate(nextDue) : "None pending"]] : []),
         ["Balance due", currency.format(balance)],
         ...(totalFiles == null ? [] : [["Attached files", String(totalFiles)]]),
       ]) {
@@ -1740,6 +1823,7 @@
         clinicianId: current?.clinicianId || "", clinicianName: current?.clinicianName || "",
         appointmentTeeth: current?.appointmentTeeth || {},
         mergedProfiles: current?.mergedProfiles || [],
+        followUps: current?.followUps || [],
         extraTeeth: current?.extraTeeth || [], nextExtraTooth: current?.nextExtraTooth || 1,
       };
       for (const name of ["name", "contact", "email", "birthDate", "notes"]) profile[name] = String(fields.get(name)).trim();
@@ -1886,5 +1970,5 @@
     refresh(true);
   }
 
-  window.clinicPatients = { mount, readActivity, changeKey };
+  window.clinicPatients = { mount, readActivity, followUpList, saveFollowUp, changeKey };
 })();

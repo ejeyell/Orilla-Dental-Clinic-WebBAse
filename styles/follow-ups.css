@@ -1,0 +1,125 @@
+.follow-up-scope {
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+}
+.follow-ups-main .workspace-panel { overflow: hidden; }
+.follow-ups-main .workspace-table-scroll { overflow-wrap: anywhere; }
+.follow-up-filters {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.follow-up-filters button {
+  --tone: var(--booking-accent);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: clamp(10px, 1.3cqi, 18px);
+  border-radius: 12px;
+  border: 1px solid var(--booking-border);
+  background: var(--booking-surface);
+  color: var(--booking-muted);
+  font: inherit;
+  font-weight: 600;
+  font-size: .84rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.follow-up-filters [data-status="overdue"] { --tone: var(--booking-full); }
+.follow-up-filters [data-status="completed"] { --tone: var(--booking-open); }
+.follow-up-filters button[aria-pressed="true"] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 7%, var(--booking-surface));
+  box-shadow: inset 0 0 0 1px var(--tone);
+  color: var(--tone);
+}
+@media (hover: hover) {
+  .follow-up-filters button:hover { border-color: var(--tone); }
+}
+.follow-up-filters strong {
+  grid-column: 1;
+  color: var(--booking-text);
+  font-size: 1.55rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.follow-up-filters svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 10px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.follow-ups-main .workspace-toolbar label:first-child { flex: 1 1 14rem; max-width: 25rem; }
+.follow-ups-main .workspace-result:empty { display: none; }
+.follow-ups-main .table-patient .follow-up-phone {
+  display: block;
+  width: fit-content;
+  color: var(--booking-muted);
+  font-weight: 450;
+  font-size: .82rem;
+  margin-top: 5px;
+  text-decoration: none;
+}
+.follow-ups-main .table-patient a.follow-up-phone:hover { text-decoration: underline; }
+.follow-up-due time { display: block; font-weight: 600; margin-bottom: 4px; }
+.follow-up-due .is-today { background: var(--booking-selected); color: var(--booking-accent); }
+.follow-up-reason summary {
+  color: var(--booking-accent);
+  font-size: .8rem;
+  font-weight: 600;
+  margin-top: 5px;
+  cursor: pointer;
+}
+.follow-up-reason .patient-note { margin-top: 6px; }
+.follow-up-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: clamp(24px, 5cqi, 68px) 20px;
+  border-top: 1px solid var(--booking-border);
+}
+.follow-up-empty svg { width: 84px; color: var(--booking-accent); margin-bottom: 6px; }
+.follow-up-empty :is(button, a) { margin-top: 6px; }
+.follow-up-dates { display: flex; flex-wrap: wrap; gap: 6px; }
+.follow-up-dates .table-button { flex: 1 1 auto; }
+
+@container (min-width: 711px) {
+  .follow-ups-main .workspace-table { table-layout: fixed; }
+  .follow-ups-main .workspace-table th:first-child { width: 21%; }
+  .follow-ups-main .workspace-table th:nth-child(2) { width: 17%; }
+  .follow-ups-main .workspace-table th:nth-child(4) { width: 17%; }
+  .follow-ups-main .workspace-table th:last-child { width: min(24%, 14rem); }
+}
+@container (max-width: 56rem) {
+  .follow-up-filters svg { grid-row: 2; width: 28px; height: 28px; padding: 4px; }
+  .follow-up-filters span { grid-column: 1 / -1; }
+}
+@container (max-width: 38rem) {
+  .follow-up-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .follow-up-filters button { grid-template-columns: auto 1fr auto; padding: 9px; gap: 7px; min-height: 44px; }
+  .follow-up-filters button:first-child { grid-column: 1 / -1; }
+  .follow-up-filters :is(span, strong, svg) { grid-column: auto; grid-row: 1; }
+  .follow-up-filters strong { font-size: 1.1rem; }
+  .follow-ups-main .workspace-toolbar label { flex: 1 1 10rem; }
+  .follow-ups-main .workspace-result { margin: 0; }
+  .follow-ups-main .workspace-actions button { flex: 1; }
+}
+@container (max-width: 23rem) {
+  .follow-up-filters button { grid-template-columns: 1fr auto; }
+  .follow-up-filters svg { display: none; }
+  #follow-up-pages span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+}
