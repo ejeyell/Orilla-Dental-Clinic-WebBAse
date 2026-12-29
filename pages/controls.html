@@ -170,9 +170,9 @@
       function renderCallPreview() {
         const queue = getCallQueue();
         const state = getDisplayState();
-        const current = queue.find((item) => item.id === state.currentId);
+        const current = queue.find((item) => (item.callId || item.id) === state.currentId);
         const calledIds = new Set(state.calledIds || []);
-        const next = queue.filter((item) => !calledIds.has(item.id));
+        const next = queue.filter((item) => !calledIds.has(item.callId || item.id));
         currentCallName.textContent = current ? current.name : "No patient called";
         callNext.disabled = !next.length;
         clearCall.disabled = !current;
@@ -185,7 +185,7 @@
           const name = document.createElement("strong");
           name.textContent = item.name;
           const time = document.createElement("span");
-          time.textContent = booking.formatTime(item.time) || "Time not set";
+          time.textContent = booking.scheduleLabel(item) || "Time not set";
           row.append(name, time);
           nextCallList.append(row);
         }
@@ -203,13 +203,14 @@
         const queue = getCallQueue();
         const state = getDisplayState();
         const calledIds = new Set(state.calledIds || []);
-        const next = queue.find((item) => !calledIds.has(item.id));
+        const next = queue.find((item) => !calledIds.has(item.callId || item.id));
         if (!next) {
           callNote.textContent = "Everyone in today's active queue has been called. Reset the queue to start again.";
           return;
         }
-        calledIds.add(next.id);
-        saveCallState({ ...state, currentId: next.id, calledIds: [...calledIds] });
+        const currentId = next.callId || next.id;
+        calledIds.add(currentId);
+        saveCallState({ ...state, currentId, calledIds: [...calledIds] });
       });
 
       clearCall.addEventListener("click", () => saveCallState({ ...getDisplayState(), currentId: null }));

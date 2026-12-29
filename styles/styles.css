@@ -1,5 +1,6 @@
 @import url("booking.css");
 @import url("theme.css");
+@import url("settings.css");
 
 :root {
   --blue: #0a6dbc;

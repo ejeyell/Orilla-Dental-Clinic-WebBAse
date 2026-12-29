@@ -30,14 +30,14 @@
           <label for="requested-date">Preferred date</label>
           <input id="requested-date" name="date" type="date" required />
         </div>
-        <div>
+        <div id="requested-time-field">
           <label for="requested-time">Preferred time</label>
           <input id="requested-time" name="time" type="time" required />
         </div>
       </div>
       <p class="booking-availability" id="request-availability" role="status" hidden></p>
 
-      <p class="request-form-note">Your appointment is a request until our clinic team confirms the date and time.</p>
+      <p class="request-form-note" id="booking-mode-note" aria-live="polite">Please wait for the clinic to confirm your date and time.</p>
       <p class="request-form-message" id="request-message" role="status" aria-live="polite" hidden></p>
       <button class="request-submit" type="submit">Send appointment request</button>
     </form>
@@ -48,6 +48,8 @@
       const requestMessage = document.querySelector("#request-message");
       const requestedDate = document.querySelector("#requested-date");
       const requestedTime = document.querySelector("#requested-time");
+      const timeField = document.querySelector("#requested-time-field");
+      const modeNote = document.querySelector("#booking-mode-note");
       const availabilityMessage = document.querySelector("#request-availability");
       const submitButton = requestForm.querySelector("[type=submit]");
       const today = booking.dateKey();
@@ -61,6 +63,15 @@
         try {
           appointments = booking.readAppointments();
           settings = booking.readSettings();
+          const firstCome = settings.bookingMode === "fcfs";
+          if (firstCome !== requestedTime.disabled) {
+            requestedTime.disabled = timeField.hidden = firstCome;
+            requestedTime.required = !firstCome;
+            requestedTime.value = "";
+            modeNote.textContent = firstCome
+              ? "First come, first served. Wait for the clinic to confirm your date, then check in at reception on arrival."
+              : "Please wait for the clinic to confirm your date and time.";
+          }
           calendar?.(requestedDate.value, followSelection);
           const slot = booking.availability(appointments, settings, requestedDate.value, requestedTime.value);
           const issue = requestedDate.value ? booking.bookingIssue(slot) : "";
@@ -75,7 +86,7 @@
           availabilityMessage.hidden = false;
           availabilityMessage.classList.add("is-full");
           availabilityMessage.textContent = "Availability could not be loaded. Please contact the clinic directly.";
-          requestedTime.setCustomValidity(availabilityMessage.textContent);
+          requestedDate.setCustomValidity(availabilityMessage.textContent);
         }
       }
 
@@ -101,7 +112,7 @@
       requestedDate.addEventListener("change", () => refreshAvailability(true));
       requestedTime.addEventListener("input", () => refreshAvailability());
       window.addEventListener("storage", (event) => {
-        if (event.key === booking.appointmentKey || event.key === booking.settingsKey) refreshAvailability();
+        if ([booking.appointmentKey, booking.settingsKey, null].includes(event.key)) refreshAvailability();
       });
 
       if (window.parent !== window && window.ResizeObserver) {
@@ -120,7 +131,8 @@
           contact: String(fields.get("contact")).trim(),
           reason: String(fields.get("reason")).trim(),
           date: String(fields.get("date")),
-          time: String(fields.get("time")),
+          bookingMode: settings.bookingMode,
+          time: fields.get("time") || "",
           done: false,
           notHere: false,
           requested: true,
@@ -137,11 +149,15 @@
         let issue = "";
         try {
           await booking.updateAppointments((saved, currentSettings) => {
-            issue = booking.bookingIssue(booking.availability(saved, currentSettings, request.date, request.time));
+            issue = request.bookingMode !== currentSettings.bookingMode
+              ? "The clinic changed its booking options. Review the updated form and submit again."
+              : booking.bookingIssue(booking.availability(saved, currentSettings, request.date, request.time));
             if (issue) throw new Error(issue);
             return [...saved, request];
           });
-          showMessage("Request received. The clinic will assign a dentist and confirm your schedule. You can check for updates on the booking page.", false);
+          showMessage(request.bookingMode === "fcfs"
+            ? "Request received. The clinic will assign a dentist and confirm your date. Patients are seen in check-in order."
+            : "Request received. The clinic will assign a dentist and confirm your schedule. You can check for updates on the booking page.", false);
           requestForm.reset();
         } catch (error) {
           if (!issue) console.error("Could not save the appointment request:", error);

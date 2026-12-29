@@ -188,8 +188,8 @@ html[data-theme="dark"] .request-status-item.is-pending strong { color: #f5d88b;
 .request-form input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #d5e1e3; border-radius: 9px; outline: none; background: #fff; color: #17323b; font: inherit; font-size: .9rem; }
 .request-form input:focus { border-color: #09827e; box-shadow: 0 0 0 3px rgba(9, 130, 126, .12); }
 .request-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.request-form-row > div { display: grid; gap: 9px; }
-.request-form-row > div { min-width: 0; }
+.request-form-row > div:not([hidden]) { display: grid; gap: 9px; min-width: 0; }
+.request-form-row:has(#requested-time-field[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .customer-booking-calendar { display: grid; gap: 10px; margin-top: 8px; padding: 12px; border: 1px solid var(--booking-border); border-radius: 10px; background: var(--booking-muted-surface); }
 .customer-booking-calendar h2 { margin: 0; color: var(--booking-text); font-size: .9rem; line-height: 1.4; }
 .request-form-page { --booking-accent: #087b78; --booking-selected: #e3f5f2; }
@@ -199,7 +199,7 @@ html[data-theme="dark"] .request-form input { border-color: #40525a; background:
 html[data-theme="dark"] .request-form label, html[data-theme="dark"] .request-form-note { color: #b5c6cb; }
 html[data-theme="dark"] .request-form-message.is-success { background: #183628; color: #bbf7d0; }
 html[data-theme="dark"] .request-form-message.is-error { background: #382323; color: #fecaca; }
-.request-form-note { margin: 7px 0 0; color: #71858b; font-size: .76rem; line-height: 1.5; }
+.request-form-note { margin: 7px 0 0; color: #49656c; font-size: .82rem; line-height: 1.5; }
 .request-form-message { margin: 0; padding: 11px 12px; border-radius: 9px; font-size: .82rem; line-height: 1.5; }
 .request-form-message.is-success { background: #edf8f5; color: #225b58; }
 .request-form-message.is-error { background: #fff0ef; color: #9d3830; }

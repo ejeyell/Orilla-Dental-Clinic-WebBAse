@@ -149,15 +149,6 @@
         }).format(new Date(year, month - 1, day));
       }
 
-      function formatTime(timeString) {
-        if (!/^\d{2}:\d{2}$/.test(timeString || "")) return "Time not recorded";
-        const [hours, minutes] = timeString.split(":").map(Number);
-        return new Intl.DateTimeFormat(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-        }).format(new Date(2000, 0, 1, hours, minutes));
-      }
-
       function createAppointmentCard(appointment, settings) {
         const card = document.createElement("article");
         card.className = "all-appointment-card";
@@ -177,10 +168,11 @@
         const status = document.createElement("span");
         status.className = "appointment-status";
         const requestStatus = appointment.requestStatus || (appointment.requested ? "pending" : "");
+        const arrival = booking.arrivalLabel(appointment);
         status.textContent = appointment.requested && requestStatus === "pending" ? "Pending request"
           : appointment.requested && requestStatus === "declined" ? "Request declined"
             : appointment.done ? "Finished"
-              : appointment.requested && requestStatus === "confirmed" ? "Request confirmed"
+              : appointment.requested && requestStatus === "confirmed" ? arrival || "Request confirmed"
                 : appointment.notHere ? "Not here" : "Scheduled";
         if (appointment.requested && requestStatus === "pending") status.classList.add("status-request-pending");
         else if (appointment.requested && requestStatus === "declined") status.classList.add("status-request-declined");
@@ -190,7 +182,7 @@
 
         const dateLink = document.createElement("a");
         dateLink.className = "appointment-date-link";
-        dateLink.href = `index.html?date=${encodeURIComponent(appointment.date)}`;
+        dateLink.href = `index.html?date=${encodeURIComponent(appointment.date)}${arrival && appointment.notHere ? "&filter=not-here" : ""}`;
         dateLink.dataset.adminRoute = "";
         dateLink.textContent = "Open day";
         dateLink.setAttribute("aria-label", `Open appointments for ${formatDate(appointment.date)}`);
@@ -204,7 +196,7 @@
 
         const date = document.createElement("time");
         date.dateTime = appointment.date;
-        date.textContent = `${formatDate(appointment.date)} · ${formatTime(appointment.time)}`;
+        date.textContent = `${formatDate(appointment.date)} · ${booking.scheduleLabel(appointment) || "Time not recorded"}`;
 
         const side = document.createElement("div");
         side.className = "all-appointment-side";
@@ -261,7 +253,7 @@
             appointment.dentistId ? booking.dentistName(settings, appointment.dentistId) : "",
             appointment.date,
             formatDate(appointment.date),
-            formatTime(appointment.time),
+            booking.scheduleLabel(appointment),
           ].join(" ").toLocaleLowerCase();
           return (selectedPeriod === "all" || period === selectedPeriod) &&
             (selectedStatus === "all" || status === selectedStatus) &&

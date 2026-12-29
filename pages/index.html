@@ -110,6 +110,7 @@
               <label>Find an appointment <input id="day-appointment-search" type="search" placeholder="Patient, service, or dentist" /></label>
             </div>
 
+            <p class="booking-feedback" id="arrival-feedback" role="status" hidden></p>
             <div class="workspace-table-scroll">
               <table class="workspace-table stacked-table day-appointments-table" aria-label="Appointments">
                 <thead>
@@ -117,7 +118,7 @@
                     <th scope="col">Queue</th>
                     <th scope="col">Patient</th>
                     <th scope="col">Visit reason</th>
-                    <th scope="col">Time / dentist</th>
+                    <th scope="col">Schedule / dentist</th>
                     <th scope="col">Status</th>
                     <th scope="col">Actions</th>
                   </tr>
@@ -200,7 +201,7 @@
       let settings = booking.readSettings();
       let editingId = null;
       let draggedRow = null;
-      let activeFilter = "all";
+      let activeFilter = pageParams.get("filter") === "not-here" ? "not-here" : "all";
       let calendar;
 
       function normalizeAppointments(items) {
@@ -289,9 +290,9 @@
           reasonCell.dataset.label = "Reason";
           reasonCell.textContent = appointment.reason;
           const scheduleCell = document.createElement("td");
-          scheduleCell.dataset.label = "Time / dentist";
+          scheduleCell.dataset.label = "Schedule / dentist";
           const time = document.createElement("strong");
-          time.textContent = booking.formatTime(appointment.time) || "Time not set";
+          time.textContent = booking.scheduleLabel(appointment) || "Time not set";
           const dentist = document.createElement("span");
           dentist.textContent = booking.dentistName(settings, appointment.dentistId);
           scheduleCell.className = "appointment-schedule-cell";
@@ -300,7 +301,8 @@
           statusCell.dataset.label = "Status";
           const status = document.createElement("span");
           status.className = `workspace-chip${appointment.done ? " is-success" : appointment.notHere ? " is-alert" : ""}`;
-          status.textContent = appointment.done ? "Finished" : appointment.notHere ? "Not here" : "In queue";
+          const arrival = booking.arrivalLabel(appointment);
+          status.textContent = appointment.done ? "Finished" : arrival || (appointment.notHere ? "Not here" : "In queue");
           statusCell.append(status);
 
           const actionCell = document.createElement("td");
@@ -308,13 +310,21 @@
           const editButton = createButton("Edit", "table-button dialog-trigger", `Edit ${appointment.name}`);
           editButton.dataset.action = "edit";
           actionCell.append(editButton);
-          const statusButton = createButton(
-            appointment.done ? "Restore" : "Finish",
-            appointment.done ? "table-button" : "table-button is-primary",
-            appointment.done ? `Restore ${appointment.name} to today's list` : `Mark ${appointment.name} done`
-          );
-          statusButton.dataset.action = appointment.done ? "restore" : "done";
-          actionCell.append(statusButton);
+          if (arrival && appointment.notHere) {
+            if (appointment.date === booking.dateKey()) {
+              const checkIn = createButton("Check in", "table-button is-primary", `Check in ${appointment.name}`);
+              checkIn.dataset.action = "check-in";
+              actionCell.append(checkIn);
+            }
+          } else {
+            const statusButton = createButton(
+              appointment.done ? "Restore" : "Finish",
+              appointment.done ? "table-button" : "table-button is-primary",
+              appointment.done ? `Restore ${appointment.name} to today's list` : `Mark ${appointment.name} done`
+            );
+            statusButton.dataset.action = appointment.done ? "restore" : "done";
+            actionCell.append(statusButton);
+          }
           row.append(priorityCell, nameCell, reasonCell, scheduleCell, statusCell, actionCell);
           appointmentList.append(row);
         });
@@ -383,7 +393,7 @@
           link.dataset.adminRoute = "";
           link.textContent = appointment.name;
           const time = document.createElement("span");
-          time.textContent = booking.formatTime(appointment.time) || "Time not set";
+          time.textContent = booking.scheduleLabel(appointment) || "Time not set";
           item.append(link, time);
           list.append(item);
         }
@@ -440,10 +450,16 @@
         appointmentForm.elements.contact.value = appointment ? appointment.contact : "";
         appointmentForm.elements.reason.value = appointment ? appointment.reason : "";
         appointmentForm.elements.date.value = appointment ? appointment.date : selectedDate;
-        appointmentForm.elements.time.value = appointment ? appointment.time : "";
+        const firstCome = appointment?.bookingMode === "fcfs";
+        const timeInput = appointmentForm.elements.time;
+        timeInput.disabled = timeInput.closest("label").hidden = firstCome;
+        timeInput.required = !firstCome;
+        timeInput.value = firstCome ? "" : appointment?.time || "";
         showFormMessage("");
         refreshDentistOptions(appointment?.dentistId || "");
         const presenceButton = document.querySelector("#toggle-not-here");
+        // Arrival order is recorded by the Check in action on the day's list.
+        presenceButton.hidden = firstCome && (appointment.notHere || appointment.requestStatus !== "confirmed");
         presenceButton.dataset.notHere = String(appointment ? appointment.notHere : false);
         presenceButton.setAttribute("aria-pressed", presenceButton.dataset.notHere);
         presenceButton.textContent = appointment && appointment.notHere ? "Not here" : "Here";
@@ -452,7 +468,7 @@
         presenceButton.classList.toggle("is-here", !appointment || !appointment.notHere);
         document.querySelector("#remove-appointment").hidden = !appointment;
         document.querySelector("#dialog-title").textContent =
-          appointment ? "Edit appointment" : "Add appointment";
+          firstCome ? "Edit first come, first served visit" : appointment ? "Edit appointment" : "Add appointment";
         appointmentDialog.showModal();
         appointmentForm.elements.name.focus();
       }
@@ -480,6 +496,7 @@
       scheduleTabs.addEventListener("click", (event) => {
         const card = event.target.closest("[data-filter]");
         if (!card) return;
+        document.querySelector("#arrival-feedback").hidden = true;
         activeFilter = card.dataset.filter;
         renderAppointments();
       });
@@ -501,7 +518,7 @@
           action: "Appointment removed",
           patientName: appointment.name,
           contact: appointment.contact,
-          details: `${appointment.reason || "Appointment"} · Scheduled ${appointment.date}${appointment.time ? ` at ${appointment.time}` : ""}`,
+          details: [appointment.reason || "Appointment", appointment.date, booking.scheduleLabel(appointment)].filter(Boolean).join(" · "),
           appointmentId: appointment.id,
           appointmentDate: appointment.date,
         });
@@ -519,7 +536,7 @@
           contact: data.get("contact").trim(),
           reason: data.get("reason").trim(),
           date: data.get("date"),
-          time: data.get("time"),
+          time: data.get("time") || "",
           notHere: document.querySelector("#toggle-not-here").dataset.notHere === "true",
         };
 
@@ -538,6 +555,12 @@
           const previous = items.find((appointment) => appointment.id === id);
           if (wasEditing && !previous) issue = "This appointment was removed. Close the form to refresh the list.";
           const isUnconfirmed = previous?.requested && previous.requestStatus !== "confirmed";
+          if (previous?.bookingMode === "fcfs") {
+            details.bookingMode = "fcfs";
+            details.time = "";
+            const changedAttendance = !document.querySelector("#toggle-not-here").hidden && details.notHere;
+            details.notHere = !isUnconfirmed && (previous.date !== details.date || previous.notHere || changedAttendance);
+          }
           if (!isUnconfirmed) {
             const newAssignment = !previous || previous.date !== details.date || previous.time !== details.time
               || (previous.dentistId || "") !== chosenDentist;
@@ -556,12 +579,15 @@
         }, () => showFormMessage(issue || "This appointment could not be saved in this browser."));
         submitButton.disabled = false;
         if (!saved) return;
+        const current = appointments.find((item) => item.id === id);
+        const attendance = details.bookingMode === "fcfs" ? booking.arrivalLabel(current) : details.notHere ? "Not here" : "Here";
         window.clinicHistory.record({
           eventType: "appointment",
           action,
           patientName: details.name,
           contact: details.contact,
-          details: `${details.reason || "Appointment"} · Scheduled ${details.date} at ${details.time} · ${booking.dentistName(settings, details.dentistId)} · Attendance: ${details.notHere ? "Not here" : "Here"}`,
+          details: [details.reason || "Appointment", details.date, booking.scheduleLabel(details),
+            booking.dentistName(settings, details.dentistId), attendance].filter(Boolean).join(" · "),
           appointmentId: id,
           appointmentDate: details.date,
         });
@@ -579,12 +605,23 @@
           openAppointmentForm(appointment);
           return;
         }
+        const checkIn = button.dataset.action === "check-in";
         const done = button.dataset.action === "done";
         button.disabled = true;
         const saved = await updateAppointments((items) => {
           const current = items.find((item) => item.id === appointment.id);
           if (!current || (current.requested && current.requestStatus !== "confirmed")) {
             throw new Error("This appointment changed. Refresh the list before trying again.");
+          }
+          if (checkIn) {
+            if (current.bookingMode !== "fcfs" || !current.notHere || current.done || current.date !== booking.dateKey()) {
+              throw new Error("This patient cannot be checked in. Review today's list and try again.");
+            }
+            // The waiting room follows the saved appointment order, independent of submission order.
+            current.notHere = false;
+            // A returning patient can be called again without resetting everyone else's place.
+            current.callId = `${current.id}-${Date.now()}`;
+            return [...items.filter((item) => item.id !== current.id), current];
           }
           current.done = done;
           return items;
@@ -593,13 +630,18 @@
         if (!saved) return;
         window.clinicHistory.record({
           eventType: "appointment",
-          action: done ? "Appointment finished" : "Appointment reopened",
+          action: checkIn ? "Patient checked in" : done ? "Appointment finished" : "Appointment reopened",
           patientName: appointment.name,
           contact: appointment.contact,
-          details: appointment.reason || "Appointment",
+          details: [appointment.reason || "Appointment", booking.scheduleLabel(appointment)].filter(Boolean).join(" · "),
           appointmentId: appointment.id,
           appointmentDate: appointment.date,
         });
+        if (checkIn && appointmentList.isConnected) {
+          const feedback = document.querySelector("#arrival-feedback");
+          feedback.textContent = `${appointment.name} checked in and joined the queue.`;
+          feedback.hidden = false;
+        }
       });
 
       appointmentList.addEventListener("dragstart", (event) => {
@@ -640,6 +682,7 @@
       });
 
       function selectDate(date, followSelection = false) {
+        document.querySelector("#arrival-feedback").hidden = true;
         selectedDate = booking.formatDate(date) ? date : currentLocalDate;
         appointmentDate.value = selectedDate;
         if (followSelection) calendar?.(selectedDate, true);

@@ -51,6 +51,7 @@
     menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
     history: '<path d="M3.5 11a8.5 8.5 0 1 1 1.8 5.8"/><path d="M3.5 5.5V11h5.5M12 7v5l3.5 2"/>',
     controls: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-2-13 5 2.5-5 2.5z"/>',
+    dentists: '<path d="M5 3v6a5 5 0 0 0 10 0V3m-10 0h2m8 0h-2m-3 11v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12.5" r="2.5"/>',
     settings: '<path d="M3 6h2m4 0h12M3 12h11m4 0h3M3 18h4m4 0h10"/><circle cx="7" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>',
     clinic: '<path d="M3.5 8h17v12h-17zM8 8V5h8v3M3.5 12h17M10 12v2h4v-2"/>',
     system: '<circle cx="12" cy="12" r="3"/><path d="M19 13.5a7.5 7.5 0 0 0 0-3l1.5-1.2-1.8-3.1-1.8.7a7.5 7.5 0 0 0-2.6-1.5L14 3.5h-4l-.3 1.9A7.5 7.5 0 0 0 7 6.9l-1.8-.7-1.8 3.1L5 10.5a7.5 7.5 0 0 0 0 3l-1.5 1.2 1.8 3.1 1.8-.7a7.5 7.5 0 0 0 2.6 1.5l.3 1.9h4l.3-1.9a7.5 7.5 0 0 0 2.6-1.5l1.8.7 1.8-3.1z"/>',
@@ -85,10 +86,17 @@
   const linkIcons = {
     "index.html": "appointments", "all-appointments.html": "allAppointments", "requests.html": "requests",
     "price-offer.html": "prices", "loan-customers.html": "installments", "patients.html": "customers",
-    "history.html": "history", "controls.html": "controls", "settings.html": "settings",
+    "history.html": "history", "controls.html": "controls", "dentist-settings.html": "dentists", "settings.html": "settings",
   };
   const menu = document.querySelector(".nav-menu");
   const sidebar = menu.closest(".sidebar");
+  if (!menu.querySelector('a[href="dentist-settings.html"]')) {
+    const dentists = document.createElement("a");
+    dentists.href = "dentist-settings.html";
+    dentists.className = "nav-item";
+    dentists.textContent = "Dentist settings";
+    menu.querySelector('a[href="settings.html"]').before(dentists);
+  }
   menu.querySelectorAll("a.nav-item").forEach((link) => {
     const icon = linkIcons[link.getAttribute("href")];
     if (icon) link.prepend(createIcon(iconMarkup[icon]));

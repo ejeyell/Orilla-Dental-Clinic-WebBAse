@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dentist settings | Orilla Dental Clinic</title>
+    <script src="../scripts/theme.js"></script>
+    <script src="../scripts/dialogs.js"></script>
+    <script src="../scripts/auth.js"></script>
+    <script src="../scripts/history-log.js"></script>
+    <link rel="stylesheet" href="../styles/styles.css" />
+    <script src="../scripts/booking.js"></script>
+    <link rel="stylesheet" href="../styles/clinic-workspace.css" />
+    <script src="../scripts/patients.js"></script>
+    <script src="../scripts/nav-state.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="dashboard">
+        <aside class="sidebar">
+          <div class="brand-block">
+            <img class="brand-mark" src="../asset/image/icon/dental-icon.png" alt="" />
+            <div class="brand-name">
+              <span class="brand-text">ORILLA DENTAL</span>
+              <span class="brand-sub">CLINIC</span>
+            </div>
+            <div class="doctor-name">Dr. Raul A. Orilla</div>
+          </div>
+
+          <nav class="nav-menu" aria-label="Sidebar navigation">
+            <details class="nav-group">
+              <summary class="nav-group-title">Appointments</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="index.html">Today's Appointments</a>
+                <a class="nav-item" href="all-appointments.html">All Appointments</a>
+                <a class="nav-item request-nav-item" href="requests.html">Online Requests <span class="nav-count" data-pending-request-count hidden>0</span></a>
+              </div>
+            </details>
+            <details class="nav-group">
+              <summary class="nav-group-title">Clinic Management</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="price-offer.html">Pricing</a>
+                <a class="nav-item" href="loan-customers.html">Installments</a>
+                <a class="nav-item" href="patients.html">Patient Records</a>
+                <a class="nav-item" href="history.html">History</a>
+              </div>
+            </details>
+            <details class="nav-group" open>
+              <summary class="nav-group-title">System</summary>
+              <div class="nav-group-items">
+                <a class="nav-item" href="controls.html">Controls</a>
+                <a class="nav-item active" href="dentist-settings.html" aria-current="page">Dentist settings</a>
+                <a class="nav-item" href="settings.html">Settings</a>
+              </div>
+            </details>
+            <div class="nav-footer"><button class="nav-item logout-nav" type="button" data-logout>Log out</button></div>
+          </nav>
+          <div class="sidebar-spacer" aria-hidden="true"></div>
+        </aside>
+
+        <main class="main-panel settings-main dentist-settings-main">
+          <header class="workspace-header">
+            <div>
+              <h1>Dentist settings</h1>
+              <p>Choose who can take appointments and how many visits each dentist can book per day.</p>
+            </div>
+          </header>
+
+          <div class="settings-grid">
+            <section class="settings-card booking-settings-card" aria-labelledby="roster-heading">
+              <div class="accessibility-heading">
+                <div>
+                  <h2 id="roster-heading">Dentist roster</h2>
+                  <p class="settings-note">Deactivating a dentist stops new assignments. Existing appointments keep their assigned dentist.</p>
+                </div>
+              </div>
+              <form class="booking-settings-form" id="dentist-form">
+                <label>Dentist name
+                  <input name="dentistName" maxlength="80" placeholder="Dr. First Last" required />
+                </label>
+                <button type="submit" class="primary-btn">Add dentist</button>
+              </form>
+              <p class="booking-feedback" id="dentist-message" role="status" hidden></p>
+              <div class="dentist-roster">
+                <h3 id="roster-count"></h3>
+                <ul id="dentist-list" aria-labelledby="roster-count"></ul>
+              </div>
+            </section>
+
+            <section class="settings-card booking-settings-card" aria-labelledby="booking-settings-heading">
+              <div class="accessibility-heading">
+                <div>
+                  <h2 id="booking-settings-heading">Booking capacity</h2>
+                  <p class="settings-note">The same daily limit applies to each active dentist. Pending requests count only after staff confirm them.</p>
+                </div>
+              </div>
+              <form class="booking-settings-form" id="capacity-form">
+                <label>Daily limit per dentist
+                  <input name="dailyLimit" type="number" min="1" max="50" step="1" required />
+                </label>
+                <button type="submit" class="primary-btn">Save limit</button>
+              </form>
+              <p class="booking-feedback" id="booking-settings-message" role="status" hidden></p>
+              <div class="daily-capacity">
+                <span>Clinic capacity per day</span>
+                <strong id="clinic-limit"></strong>
+                <span id="capacity-breakdown"></span>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      const booking = window.clinicBooking;
+      const capacityForm = document.querySelector("#capacity-form");
+      const dentistForm = document.querySelector("#dentist-form");
+      const dentistList = document.querySelector("#dentist-list");
+      const bookingMessage = document.querySelector("#booking-settings-message");
+
+      const dentistMessage = document.querySelector("#dentist-message");
+      const rosterCount = document.querySelector("#roster-count");
+      const clinicLimit = document.querySelector("#clinic-limit");
+      const breakdown = document.querySelector("#capacity-breakdown");
+
+      function showBookingMessage(text, isError = false, target = bookingMessage) {
+        target.textContent = text;
+        target.hidden = !text;
+        target.classList.toggle("is-error", isError);
+      }
+
+      function renderBookingSettings(settings = booking.readSettings()) {
+        const active = settings.dentists.filter((dentist) => dentist.active).length;
+        const total = active * settings.dailyLimit;
+        rosterCount.textContent = `${active} of ${settings.dentists.length} active`;
+        clinicLimit.textContent = `${total} ${total === 1 ? "appointment" : "appointments"}`;
+        breakdown.textContent = `${active} active ${active === 1 ? "dentist" : "dentists"} × ${settings.dailyLimit} per dentist`;
+        capacityForm.elements.dailyLimit.value = settings.dailyLimit;
+        dentistList.replaceChildren();
+        settings.dentists.forEach((dentist) => {
+          const item = document.createElement("li");
+          const details = document.createElement("div");
+          const name = document.createElement("strong");
+          name.textContent = dentist.name;
+          const status = document.createElement("span");
+          status.classList.toggle("is-active", dentist.active);
+          status.textContent = dentist.active ? "Available for bookings" : "Inactive";
+          details.append(name, status);
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "cancel-btn";
+          button.dataset.dentistId = dentist.id;
+          button.dataset.active = String(dentist.active);
+          button.textContent = dentist.active ? "Deactivate" : "Activate";
+          button.setAttribute("aria-label", `${button.textContent} ${dentist.name}`);
+          item.append(details, button);
+          dentistList.append(item);
+        });
+      }
+
+      async function saveBookingSettings(change, success, trigger) {
+        const target = trigger.form === capacityForm ? bookingMessage : dentistMessage;
+        trigger.disabled = true;
+        try {
+          const settings = await booking.updateSettings(change);
+          renderBookingSettings(settings);
+          showBookingMessage(success, false, target);
+          return true;
+        } catch (error) {
+          showBookingMessage(error.message || "The booking settings could not be saved.", true, target);
+          return false;
+        } finally {
+          trigger.disabled = false;
+        }
+      }
+
+      capacityForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const limit = capacityForm.elements.dailyLimit.valueAsNumber;
+        const button = event.submitter || capacityForm.querySelector("[type=submit]");
+        saveBookingSettings((settings) => { settings.dailyLimit = limit; }, "Daily booking limit saved.", button);
+      });
+
+      dentistForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const name = dentistForm.elements.dentistName.value.trim();
+        if (!name) {
+          showBookingMessage("Enter the dentist’s name.", true, dentistMessage);
+          return;
+        }
+        const button = event.submitter || dentistForm.querySelector("[type=submit]");
+        const saved = await saveBookingSettings((settings) => {
+          if (settings.dentists.some((dentist) => dentist.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+            throw new Error("That dentist is already on the roster.");
+          }
+          const id = globalThis.crypto?.randomUUID?.() || `dentist-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+          settings.dentists.push({ id, name, active: true });
+        }, `${name} added to the roster.`, button);
+        if (saved) dentistForm.reset();
+      });
+
+      dentistList.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-dentist-id]");
+        if (!button) return;
+        saveBookingSettings((settings) => {
+          const dentist = settings.dentists.find((item) => item.id === button.dataset.dentistId);
+          if (!dentist || dentist.active !== (button.dataset.active === "true")) {
+            throw new Error("Availability changed. Check the roster and try again.");
+          }
+          if (dentist.active && settings.dentists.filter((item) => item.active).length === 1) {
+            throw new Error("Keep at least one dentist active for booking.");
+          }
+          dentist.active = !dentist.active;
+        }, "Dentist availability updated.", button);
+      });
+
+      function loadBookingSettings() {
+        try { renderBookingSettings(); }
+        catch (error) { showBookingMessage("Booking settings could not be loaded in this browser.", true); }
+      }
+      loadBookingSettings();
+      window.addEventListener("storage", (event) => {
+        if (capacityForm.isConnected && (event.key === booking.settingsKey || event.key === null)) {
+          dentistMessage.hidden = bookingMessage.hidden = true;
+          loadBookingSettings();
+        }
+      });
+    </script>
+  </body>
+</html>

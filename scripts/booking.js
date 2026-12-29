@@ -16,6 +16,7 @@
     return {
       dentists: saved.dentists || [{ ...defaultDentist }],
       dailyLimit: saved.dailyLimit || 8,
+      bookingMode: saved.bookingMode === "fcfs" ? "fcfs" : "preferred",
     };
   }
 
@@ -63,7 +64,7 @@
     if (!slot.remaining) return "This date is fully booked. Choose another date.";
     if (!slot.dentists.length) return "This time is fully booked. Choose another time.";
     if (dentistId && !slot.dentists.some((dentist) => dentist.id === dentistId)) {
-      return "This dentist is unavailable at the selected date and time. Choose another dentist or time.";
+      return "This dentist is unavailable. Choose another dentist or change the schedule.";
     }
     return "";
   }
@@ -86,6 +87,16 @@
   function formatTime(time) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || "")) return "";
     return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(`2000-01-01T${time}`));
+  }
+
+  // Use the mode saved on each request. A blank time on a legacy record does not imply walk-in service.
+  function scheduleLabel(appointment) {
+    return appointment.bookingMode === "fcfs" ? "First come, first served" : formatTime(appointment.time);
+  }
+
+  function arrivalLabel(appointment) {
+    if (appointment?.bookingMode !== "fcfs" || appointment.requestStatus !== "confirmed" || appointment.done) return "";
+    return appointment.notHere ? "Awaiting check-in" : "Checked in";
   }
 
   function mountCalendar(container, { selectedDate, minDate = "", getDay, onSelect }) {
@@ -171,6 +182,6 @@
 
   window.clinicBooking = {
     appointmentKey, settingsKey, readAppointments, readSettings, updateAppointments, updateSettings,
-    availability, bookingIssue, dentistName, dateKey, formatDate, formatTime, mountCalendar,
+    availability, bookingIssue, dentistName, dateKey, formatDate, formatTime, scheduleLabel, arrivalLabel, mountCalendar,
   };
 })();

@@ -87,6 +87,34 @@
       </form>
     </dialog>
 
+    <dialog class="appointment-dialog patient-dialog" id="extra-tooth-dialog" aria-labelledby="extra-tooth-heading">
+      <form id="extra-tooth-form" class="dialog-form-grid" method="post">
+        <div class="dialog-heading">
+          <h2 id="extra-tooth-heading">Add extra tooth</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close extra tooth form">×</button>
+        </div>
+        <p class="dialog-description" id="extra-tooth-description"></p>
+        <label>Tooth set
+          <select name="dentition" class="booking-select">
+            <option value="permanent">Permanent</option>
+            <option value="primary">Primary</option>
+          </select>
+        </label>
+        <label>Location on chart
+          <select name="position" class="booking-select" required></select>
+        </label>
+        <label class="dialog-wide">Description (optional)
+          <input name="description" maxlength="80" placeholder="Location or shape" />
+        </label>
+        <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
+        <div class="dialog-actions">
+          <button class="table-button is-danger" id="remove-extra-tooth" type="button" hidden>Remove tooth</button>
+          <button class="cancel-btn" type="button" data-close-dialog>Cancel</button>
+          <button class="primary-btn" type="submit">Add tooth</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog class="appointment-dialog patient-dialog" id="patient-entry-dialog" aria-labelledby="patient-entry-heading">
       <form id="patient-entry-form" class="dialog-form-grid" method="post">
         <div class="dialog-heading"><h2 id="patient-entry-heading">Add a record</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close record form">×</button></div>

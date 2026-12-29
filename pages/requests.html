@@ -97,6 +97,12 @@
         feedback.classList.toggle("is-error", isError);
       }
 
+      function scheduleIssue(request, slot, dentistId) {
+        if (!booking.formatDate(request.date)) return "Choose a valid date before confirming.";
+        if (!booking.scheduleLabel(request)) return "Set a valid time before confirming.";
+        return booking.bookingIssue(slot, dentistId);
+      }
+
       function renderRequest(request, appointments, settings, selectedDentist) {
         const card = document.createElement("article");
         card.className = "online-request-card";
@@ -118,7 +124,7 @@
           ["Contact", request.contact || "Not provided"],
           ["Reason", request.reason || "Not provided"],
           ["Preferred date", booking.formatDate(request.date) || "Date not recorded"],
-          ["Preferred time", booking.formatTime(request.time) || "Time not recorded"],
+          [request.bookingMode === "fcfs" ? "Arrival" : "Preferred time", booking.scheduleLabel(request) || "Time not recorded"],
           ...(requestStatus === "confirmed" ? [["Dentist", booking.dentistName(settings, request.dentistId)]] : []),
           ["Submitted", request.submittedAt ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(request.submittedAt)) : "Submission time unavailable"],
         ].forEach(([label, value]) => {
@@ -133,9 +139,8 @@
         const actions = document.createElement("div");
         actions.className = "online-request-actions";
         if (requestStatus === "pending") {
-          const hasSchedule = booking.formatDate(request.date) && booking.formatTime(request.time);
           const slot = booking.availability(appointments, settings, request.date, request.time);
-          const issue = hasSchedule ? booking.bookingIssue(slot) : "Set a date and time in All Appointments before confirming.";
+          const issue = scheduleIssue(request, slot);
           const label = document.createElement("label");
           label.className = "request-dentist-label";
           label.textContent = "Assign dentist";
@@ -250,14 +255,14 @@
               issue = "This request has changed. Review its current status before trying again.";
             } else if (newStatus === "confirmed") {
               const slot = booking.availability(appointments, settings, request.date, request.time, request.id);
-              issue = !booking.formatDate(request.date) || !booking.formatTime(request.time) ? "Set a date and time before confirming."
-                : !dentistId ? "Choose a dentist before confirming." : booking.bookingIssue(slot, dentistId);
+              issue = scheduleIssue(request, slot, dentistId) || (!dentistId ? "Choose a dentist before confirming." : "");
             }
             if (issue) throw new Error(issue);
             request.requestStatus = newStatus;
             request.requestStatusUpdatedAt = new Date().toISOString();
             if (newStatus === "confirmed") {
               request.dentistId = dentistId;
+              if (request.bookingMode === "fcfs") request.notHere = true;
               assignedDentist = booking.dentistName(settings, dentistId);
             } else {
               delete request.dentistId;
@@ -271,11 +276,13 @@
             action,
             patientName: request.name || "Customer",
             contact: request.contact || "",
-            details: `${request.reason || "Appointment request"} · Preferred ${request.date || "date not provided"}${request.time ? ` at ${request.time}` : ""} · ${oldStatus} → ${newStatus}${assignedDentist ? ` · ${assignedDentist}` : ""}`,
+            details: [request.reason || "Appointment request", request.date, booking.scheduleLabel(request),
+              `${oldStatus} → ${newStatus}`, assignedDentist].filter(Boolean).join(" · "),
             appointmentId: request.id,
             appointmentDate: request.date || "",
           });
-          showFeedback(newStatus === "confirmed" ? `${request.name} was confirmed with ${assignedDentist}.` : `${action}.`);
+          const arrival = request.bookingMode === "fcfs" ? " On arrival, check them in from the day’s Not here tab." : "";
+          showFeedback(newStatus === "confirmed" ? `${request.name} was confirmed with ${assignedDentist}.${arrival}` : `${action}.`);
         } catch (error) {
           if (!issue) console.error("Could not update online request:", error);
           showFeedback(issue || "The request could not be updated in this browser.", true);

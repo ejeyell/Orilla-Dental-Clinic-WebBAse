@@ -1,0 +1,96 @@
+.settings-main {
+  overflow-wrap: anywhere;
+}
+
+.settings-main .booking-settings-form :is(label, input) { min-width: 0; }
+
+#customer-booking-form {
+  display: grid;
+  gap: 12px;
+}
+
+.booking-mode-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 9px;
+}
+
+.booking-mode-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  padding: 10px;
+  border: 1px solid var(--booking-border);
+  border-radius: 9px;
+  color: var(--booking-text);
+  cursor: pointer;
+  font-size: .83rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.booking-mode-options input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--booking-accent);
+}
+
+.booking-mode-options label:hover,
+.booking-mode-options label:has(:checked) {
+  border-color: var(--booking-accent);
+  background: var(--booking-selected);
+  color: var(--booking-accent);
+}
+
+.booking-mode-options label:has(:focus-visible) {
+  outline: 2px solid var(--booking-accent);
+  outline-offset: 2px;
+}
+
+.booking-mode-actions {
+  display: flex;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.booking-mode-actions .workspace-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.dentist-settings-main .dentist-roster li .is-active {
+  color: var(--booking-open);
+  font-weight: 600;
+}
+
+.daily-capacity {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  background: var(--booking-selected);
+  border-radius: 10px;
+  font-size: .83rem;
+  line-height: 1.4;
+  color: var(--booking-muted);
+}
+
+.daily-capacity strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--booking-accent);
+}
+
+@container (max-width: 17rem) {
+  .settings-main .booking-settings-form .primary-btn,
+  .settings-main .dentist-roster .cancel-btn,
+  .booking-mode-actions > * {
+    width: 100%;
+    justify-content: center;
+  }
+}

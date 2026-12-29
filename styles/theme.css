@@ -15,7 +15,8 @@ button:disabled, select:disabled { cursor: default; opacity: .55; box-shadow: no
   :is(button, summary, select, .primary-btn, .secondary-btn, .table-button, .all-appointment-edit-btn) {
     transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s, transform .12s, filter .15s;
   }
-  :is(button, .primary-btn, .secondary-btn, .table-button):not(:disabled):active { transform: translateY(1px); }
+  /* Chart buttons use their own transform to position each tooth under the pointer. */
+  :is(button, .primary-btn, .secondary-btn, .table-button):not(:disabled, .tooth-button):active { transform: translateY(1px); }
 }
 
 .theme-switch {

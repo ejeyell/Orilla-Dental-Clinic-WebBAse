@@ -58,10 +58,10 @@
         </aside>
 
         <main class="main-panel settings-main">
-          <header class="all-appointments-header">
+          <header class="workspace-header">
             <div>
               <h1>Settings</h1>
-              <p>Manage display preferences, booking capacity, and your sign-in password.</p>
+              <p>Manage display preferences, customer booking, and your sign-in password.</p>
             </div>
           </header>
 
@@ -112,30 +112,31 @@
             </div>
 
             <div class="settings-column">
-              <section class="settings-card booking-settings-card" aria-labelledby="booking-settings-heading">
+              <section class="settings-card booking-settings-card" aria-labelledby="customer-booking-heading">
                 <div class="accessibility-heading">
                   <div>
-                    <h2 id="booking-settings-heading">Dentists and booking capacity</h2>
-                    <p class="settings-note">Set the daily appointment limit for each active dentist. Pending requests leave openings available until confirmed.</p>
+                    <h2 id="customer-booking-heading">Customer booking</h2>
+                    <p class="settings-note">Choose how patients request new visits in this browser. Existing appointments keep their schedules.</p>
                   </div>
                 </div>
-                <form class="booking-settings-form" id="capacity-form">
-                  <label>Daily limit per dentist
-                    <input name="dailyLimit" type="number" min="1" max="50" step="1" required />
-                  </label>
-                  <button type="submit" class="primary-btn">Save limit</button>
-                </form>
-                <div class="dentist-roster">
-                  <h3>Dentist roster</h3>
-                  <ul id="dentist-list"></ul>
-                  <form class="booking-settings-form" id="dentist-form">
-                    <label>Dentist name
-                      <input name="dentistName" maxlength="80" placeholder="Dr. First Last" required />
+                <form id="customer-booking-form">
+                  <div class="booking-mode-options" role="radiogroup" aria-labelledby="customer-booking-heading">
+                    <label>
+                      <input type="radio" name="bookingMode" value="preferred" required />
+                      Preferred time
                     </label>
-                    <button type="submit" class="primary-btn">Add dentist</button>
-                  </form>
-                </div>
-                <p class="booking-feedback" id="booking-settings-message" role="status" hidden></p>
+                    <label>
+                      <input type="radio" name="bookingMode" value="fcfs" />
+                      First come, first served
+                    </label>
+                  </div>
+                  <p id="booking-mode-preview" class="settings-note" aria-live="polite"></p>
+                  <div class="booking-mode-actions">
+                    <button type="submit" class="primary-btn" disabled>Save booking mode</button>
+                    <a class="workspace-link" href="../customer-page/index.html" target="_blank" rel="noopener">Open customer page</a>
+                  </div>
+                  <p id="booking-mode-message" class="booking-feedback" role="status" hidden></p>
+                </form>
               </section>
               <section class="settings-card">
                 <form id="password-form" class="settings-form" method="post">
@@ -154,7 +155,7 @@
             </div>
           </div>
 
-          <p class="settings-security-note">Prototype only: this browser-based password is stored locally and is not secure protection for real patient information.</p>
+          <p class="settings-security-note">This prototype stores the password in this browser. Use sample patient information only.</p>
         </main>
       </div>
     </div>
@@ -194,96 +195,62 @@
       textSizeSlider.addEventListener("change", () => setTextSize(textSizeSlider.value));
       previewTextSize(appliedScale);
       const booking = window.clinicBooking;
-      const capacityForm = document.querySelector("#capacity-form");
-      const dentistForm = document.querySelector("#dentist-form");
-      const dentistList = document.querySelector("#dentist-list");
-      const bookingMessage = document.querySelector("#booking-settings-message");
+      const modeForm = document.querySelector("#customer-booking-form");
+      const modePreview = document.querySelector("#booking-mode-preview");
+      const modeMessage = document.querySelector("#booking-mode-message");
+      const saveMode = modeForm.querySelector("[type=submit]");
+      let savedMode;
 
-      function showBookingMessage(text, isError = false) {
-        bookingMessage.textContent = text;
-        bookingMessage.hidden = !text;
-        bookingMessage.classList.toggle("is-error", isError);
+      function previewBookingMode() {
+        const selected = modeForm.elements.bookingMode.value;
+        modePreview.textContent = selected === "fcfs"
+          ? "Patients request a date without a fixed time. Staff confirm the date and check patients in as they arrive. The queue follows check-in order."
+          : "Patients request a date and preferred time. Staff confirm the schedule and assign a dentist.";
+        saveMode.disabled = !selected || selected === savedMode;
+        modeMessage.hidden = true;
       }
 
-      function renderBookingSettings(settings = booking.readSettings()) {
-        capacityForm.elements.dailyLimit.value = settings.dailyLimit;
-        dentistList.replaceChildren();
-        settings.dentists.forEach((dentist) => {
-          const item = document.createElement("li");
-          const details = document.createElement("div");
-          const name = document.createElement("strong");
-          name.textContent = dentist.name;
-          const status = document.createElement("span");
-          status.textContent = dentist.active ? "Available for bookings" : "Inactive";
-          details.append(name, status);
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "cancel-btn";
-          button.dataset.dentistId = dentist.id;
-          button.textContent = dentist.active ? "Deactivate" : "Activate";
-          button.setAttribute("aria-label", `${button.textContent} ${dentist.name}`);
-          item.append(details, button);
-          dentistList.append(item);
-        });
-      }
-
-      async function saveBookingSettings(change, success, trigger) {
-        trigger.disabled = true;
+      function loadBookingMode() {
         try {
-          const settings = await booking.updateSettings(change);
-          renderBookingSettings(settings);
-          showBookingMessage(success);
-          return true;
+          const mode = booking.readSettings().bookingMode;
+          if (mode === savedMode) return;
+          savedMode = mode;
+          modeForm.elements.bookingMode.value = savedMode;
+          previewBookingMode();
         } catch (error) {
-          showBookingMessage(error.message || "The booking settings could not be saved.", true);
-          return false;
-        } finally {
-          trigger.disabled = false;
+          modeMessage.textContent = "Could not load the booking mode in this browser.";
+          modeMessage.classList.add("is-error");
+          modeMessage.hidden = false;
         }
       }
 
-      capacityForm.addEventListener("submit", (event) => {
+      modeForm.addEventListener("change", previewBookingMode);
+      modeForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const limit = capacityForm.elements.dailyLimit.valueAsNumber;
-        const button = event.submitter || capacityForm.querySelector("[type=submit]");
-        saveBookingSettings((settings) => { settings.dailyLimit = limit; }, "Daily booking limit saved.", button);
-      });
-
-      dentistForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const name = dentistForm.elements.dentistName.value.trim();
-        if (!name) {
-          showBookingMessage("Enter the dentist’s name.", true);
-          return;
+        const selected = modeForm.elements.bookingMode.value;
+        if (saveMode.disabled) return;
+        saveMode.disabled = true;
+        const options = modeForm.querySelectorAll("input");
+        options.forEach((option) => { option.disabled = true; });
+        try {
+          const updated = await booking.updateSettings((settings) => { settings.bookingMode = selected; });
+          savedMode = updated.bookingMode;
+          modeMessage.textContent = "Booking mode saved for new requests.";
+          modeMessage.classList.remove("is-error");
+        } catch (error) {
+          saveMode.disabled = false;
+          modeMessage.textContent = "The booking mode could not be saved. Try again.";
+          modeMessage.classList.add("is-error");
+        } finally {
+          options.forEach((option) => { option.disabled = false; });
+          modeMessage.hidden = false;
         }
-        const button = event.submitter || dentistForm.querySelector("[type=submit]");
-        const saved = await saveBookingSettings((settings) => {
-          if (settings.dentists.some((dentist) => dentist.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-            throw new Error("That dentist is already on the roster.");
-          }
-          const id = globalThis.crypto?.randomUUID?.() || `dentist-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-          settings.dentists.push({ id, name, active: true });
-        }, `${name} added to the roster.`, button);
-        if (saved) dentistForm.reset();
       });
+      loadBookingMode();
 
-      dentistList.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-dentist-id]");
-        if (!button) return;
-        saveBookingSettings((settings) => {
-          const dentist = settings.dentists.find((item) => item.id === button.dataset.dentistId);
-          if (dentist.active && settings.dentists.filter((item) => item.active).length === 1) {
-            throw new Error("Keep at least one dentist active for booking.");
-          }
-          dentist.active = !dentist.active;
-        }, "Dentist availability updated.", button);
-      });
-
-      try { renderBookingSettings(); }
-      catch (error) { showBookingMessage("Booking settings could not be loaded in this browser.", true); }
       window.addEventListener("storage", (event) => {
-        if (!capacityForm.isConnected) return;
-        if (event.key === booking.settingsKey) renderBookingSettings();
+        if (!modeForm.isConnected) return;
+        if (event.key === booking.settingsKey || event.key === null) loadBookingMode();
         if (event.key === globalTextSizeStorageKey) {
           appliedScale = adminTextSize.normalize(event.newValue);
           previewTextSize(appliedScale);
@@ -301,7 +268,7 @@
 
         let savedPassword;
         try {
-      savedPassword = localStorage.getItem(adminPasswordKey);
+          savedPassword = localStorage.getItem(adminPasswordKey);
         } catch (error) {
           console.error("Could not read the saved admin password:", error);
           message.textContent = "Unable to read the current password in this browser.";
@@ -330,7 +297,7 @@
         }
 
         try {
-      localStorage.setItem(adminPasswordKey, newPassword);
+          localStorage.setItem(adminPasswordKey, newPassword);
         } catch (error) {
           console.error("Could not save the new admin password:", error);
           message.textContent = "The new password could not be saved in this browser.";

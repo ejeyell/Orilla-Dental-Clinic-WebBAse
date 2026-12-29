@@ -225,9 +225,10 @@
             contact: item.contact,
             occurredAt: item.date,
             time: item.time,
+            bookingMode: item.bookingMode,
             status: item.requested && item.requestStatus !== "confirmed"
               ? item.requestStatus === "declined" ? "Declined" : "Pending request"
-              : item.done ? "Finished" : item.notHere ? "Not here" : "Scheduled",
+              : item.done ? "Finished" : booking.arrivalLabel(item) || (item.notHere ? "Not here" : "Scheduled"),
             appointmentId: item.id,
             appointmentDate: item.date,
           })),
@@ -256,7 +257,7 @@
         const moment = new Date(dateOnly ? `${entry.occurredAt}T${time ? entry.time : "00:00"}:00` : entry.occurredAt);
         const date = dateOnly ? entry.occurredAt : Number.isNaN(moment.getTime()) ? "" : booking.dateKey(moment);
         const label = entry.category || activityLabels[entry.eventType] || "Activity";
-        const displayDate = dateOnly ? [booking.formatDate(date, { dateStyle: "medium" }), time].filter(Boolean).join(" · ")
+        const displayDate = dateOnly ? [booking.formatDate(date, { dateStyle: "medium" }), booking.scheduleLabel(entry)].filter(Boolean).join(" · ")
           : date ? timestamp.format(moment) : "Date unavailable";
         const amount = entry.amount != null && Number.isFinite(Number(entry.amount)) ? currency.format(Number(entry.amount)) : "";
         return {

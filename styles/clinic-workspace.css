@@ -1,5 +1,6 @@
 @import url("dental-chart.css");
 @import url("installments.css");
+@import url("dialogs.css");
 
 .clinic-workspace {
   container-type: inline-size;

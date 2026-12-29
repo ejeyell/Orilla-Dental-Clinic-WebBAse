@@ -62,9 +62,9 @@
           item && item.id && item.date === todayString && !item.done && !item.notHere &&
           (!item.requested || item.requestStatus === "confirmed")
         ) : [];
-        const current = state.date === todayString ? queue.find((item) => item.id === state.currentId) : null;
+        const current = state.date === todayString ? queue.find((item) => (item.callId || item.id) === state.currentId) : null;
         const calledIds = new Set(state.date === todayString && Array.isArray(state.calledIds) ? state.calledIds : []);
-        const next = queue.find((item) => !calledIds.has(item.id));
+        const next = queue.find((item) => !calledIds.has(item.callId || item.id));
         document.querySelector("#display-current-name").textContent = current ? current.name : "Please wait";
         document.querySelector("#display-current-prompt").textContent = current
           ? "Please proceed to the reception area."

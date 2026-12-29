@@ -27,7 +27,7 @@
         </div>
         <div class="request-note">
           <span class="note-icon" aria-hidden="true">i</span>
-          <p><strong>This is an appointment request.</strong> Your visit is not booked until our team confirms the date and time with you.</p>
+          <p aria-live="polite"><strong id="booking-note-heading">This is an appointment request.</strong> <span id="booking-note-body">Please wait for the clinic to confirm your date and time.</span></p>
         </div>
         <div class="contact-hint">
           <span aria-hidden="true">⌖</span>
@@ -79,6 +79,17 @@
       const availabilityMessage = document.querySelector("#clinic-availability-message");
       const statusLookupForm = document.querySelector("#status-lookup-form");
       const statusResults = document.querySelector("#request-status-results");
+      function showBookingMode() {
+        let firstCome = false;
+        try { firstCome = booking.readSettings().bookingMode === "fcfs"; }
+        catch (error) { /* The form handles unavailable settings. */ }
+        document.querySelector("#booking-note-heading").textContent =
+          firstCome ? "First come, first served." : "This is an appointment request.";
+        document.querySelector("#booking-note-body").textContent = firstCome
+          ? "Request a date and wait for confirmation. On your visit, check in at reception. Your place in line depends on when you arrive."
+          : "Please wait for the clinic to confirm your date and time.";
+      }
+      showBookingMode();
       window.addEventListener("message", (event) => {
         const origin = location.protocol === "file:" ? "null" : location.origin;
         if (event.source !== appointmentFrame.contentWindow || event.origin !== origin) return;
@@ -115,7 +126,7 @@
           const date = booking.formatDate(request.date) || "Date not specified";
           const dentist = status === "confirmed" && request.dentistId && settings
             ? booking.dentistName(settings, request.dentistId) : "";
-          details.textContent = [request.reason || "Appointment", date, booking.formatTime(request.time), dentist]
+          details.textContent = [request.reason || "Appointment", date, booking.scheduleLabel(request), dentist]
             .filter(Boolean).join(" · ");
           item.append(heading, details);
           statusResults.append(item);
@@ -127,7 +138,8 @@
         showRequestStatuses(String(fields.get("name")).trim().toLocaleLowerCase(), String(fields.get("contact")).replace(/\D/g, ""));
       });
       window.addEventListener("storage", (event) => {
-        if ([booking.appointmentKey, booking.settingsKey].includes(event.key) && !statusResults.hidden) {
+        if (event.key === booking.settingsKey || event.key === null) showBookingMode();
+        if ([booking.appointmentKey, booking.settingsKey, null].includes(event.key) && !statusResults.hidden) {
           const fields = new FormData(statusLookupForm);
           if (fields.get("name") && fields.get("contact")) showRequestStatuses(String(fields.get("name")).trim().toLocaleLowerCase(), String(fields.get("contact")).replace(/\D/g, ""));
         }
