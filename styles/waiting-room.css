@@ -28,7 +28,17 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: radial-gradie
 .next-icon { flex: 0 0 auto; width: clamp(48px, 6vw, 76px); height: clamp(48px, 6vw, 76px); display: grid; place-items: center; border-radius: 18px; background: rgba(69, 182, 164, .15); color: #75d8c2; font-size: clamp(1.8rem, 3vw, 2.6rem); }
 .next-panel .display-label { color: #8eb1b8; font-size: clamp(.7rem, 1.1vw, .85rem); }
 .next-panel h2 { margin: 10px 0 0; color: #f0f8f9; font-size: clamp(1.6rem, 4.4vw, 4rem); font-weight: 650; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.next-number { margin-left: auto; color: #6ba7a8; font-size: .78rem; font-weight: 800; letter-spacing: .15em; }
+.next-clinicians { min-width: 0; flex: 1; }
+#display-current-name, #display-next-name {
+  display: grid; width: 100%; gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+#display-current-name:has(span + span) { font-size: clamp(2rem, 4.3vw, 4.5rem); }
+#display-next-name:has(span + span) { font-size: clamp(1.4rem, 2.7vw, 2.6rem); }
+.display-board small {
+  display: block; margin-top: .6rem; font-size: clamp(1rem, 1.7vw, 1.6rem);
+  line-height: 1.25; letter-spacing: normal; font-weight: 550; color: #75d8c2;
+}
 .display-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 24px; color: #7f9fa7; font-size: clamp(.72rem, 1vw, .82rem); }
 .display-footer p { margin: 0; }
 .display-footer button { min-height: 48px; border: 1px solid rgba(207, 234, 237, .35); border-radius: 11px; padding: 10px 18px; background: rgba(255, 255, 255, .08); color: #e2f6fa; font: inherit; font-weight: 650; box-shadow: 0 2px 6px rgb(5 32 45 / 12%); cursor: pointer; }
@@ -47,7 +57,7 @@ html[data-theme="light"] .display-prompt,
 html[data-theme="light"] .next-panel .display-label,
 html[data-theme="light"] .display-footer { color: #436574; }
 html[data-theme="light"] .display-label,
-html[data-theme="light"] .next-number,
+html[data-theme="light"] .display-board small,
 html[data-theme="light"] .next-icon { color: #146e62; }
 html[data-theme="light"] .pulse-dot { background: #168777; }
 html[data-theme="light"] .next-panel { border-color: #cde3e5; background: #f9fdfd; box-shadow: 0 18px 44px rgba(24, 79, 91, .10); }

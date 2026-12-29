@@ -260,9 +260,11 @@
             if (issue) throw new Error(issue);
             request.requestStatus = newStatus;
             request.requestStatusUpdatedAt = new Date().toISOString();
+            request.notHere = true;
+            delete request.checkedInAt;
+            delete request.callId;
             if (newStatus === "confirmed") {
               request.dentistId = dentistId;
-              if (request.bookingMode === "fcfs") request.notHere = true;
               assignedDentist = booking.dentistName(settings, dentistId);
             } else {
               delete request.dentistId;
@@ -281,7 +283,7 @@
             appointmentId: request.id,
             appointmentDate: request.date || "",
           });
-          const arrival = request.bookingMode === "fcfs" ? " On arrival, check them in from the day’s Not here tab." : "";
+          const arrival = " On arrival, check them in from the day’s Not here tab.";
           showFeedback(newStatus === "confirmed" ? `${request.name} was confirmed with ${assignedDentist}.${arrival}` : `${action}.`);
         } catch (error) {
           if (!issue) console.error("Could not update online request:", error);

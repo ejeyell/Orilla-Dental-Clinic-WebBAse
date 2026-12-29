@@ -106,9 +106,9 @@
           appointments = booking.readAppointments();
           settings = booking.readSettings();
         } catch (error) { /* Display saved details if only the dentist roster is unavailable. */ }
-        const matches = appointments.filter((item) => item && item.requested
-          && String(item.name || "").trim().toLocaleLowerCase() === name
-          && String(item.contact || "").replace(/\D/g, "") === contact);
+        const patient = booking.patientIdentity(name, contact);
+        const matches = appointments.filter((item) => patient && item.requested
+          && booking.patientIdentity(item.name, item.contact) === patient);
         statusResults.hidden = false;
         if (!matches.length) {
           statusResults.textContent = "No requests matched those details. Check the name and phone number and try again.";
@@ -135,13 +135,13 @@
       statusLookupForm.addEventListener("submit", (event) => {
         event.preventDefault();
         const fields = new FormData(statusLookupForm);
-        showRequestStatuses(String(fields.get("name")).trim().toLocaleLowerCase(), String(fields.get("contact")).replace(/\D/g, ""));
+        showRequestStatuses(fields.get("name"), fields.get("contact"));
       });
       window.addEventListener("storage", (event) => {
         if (event.key === booking.settingsKey || event.key === null) showBookingMode();
         if ([booking.appointmentKey, booking.settingsKey, null].includes(event.key) && !statusResults.hidden) {
           const fields = new FormData(statusLookupForm);
-          if (fields.get("name") && fields.get("contact")) showRequestStatuses(String(fields.get("name")).trim().toLocaleLowerCase(), String(fields.get("contact")).replace(/\D/g, ""));
+          if (fields.get("name") && fields.get("contact")) showRequestStatuses(fields.get("name"), fields.get("contact"));
         }
       });
       function applyClinicStatus(status) {

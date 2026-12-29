@@ -1,6 +1,11 @@
 (() => {
   const appointmentKey = "orilla-dental-appointments-v1";
   const settingsKey = "orilla-dental-booking-settings-v1";
+  const displayKey = "orilla-dental-waiting-room-v1";
+  const attemptsKey = "orilla-dental-request-attempts-v1";
+  const attemptWindow = 60_000;
+  const attemptLimit = 5;
+  const suspensionDuration = 5 * 60_000;
   const defaultDentist = { id: "raul-orilla", name: "Dr. Raul A. Orilla", active: true };
 
   function readAppointments(fallback = []) {
@@ -8,7 +13,19 @@
     if (saved === null) return fallback;
     const appointments = JSON.parse(saved);
     if (!Array.isArray(appointments)) throw new Error("Saved appointments must be a list.");
-    return appointments.filter(Boolean);
+    const today = dateKey();
+    return appointments.filter(Boolean).map((item) => {
+      if (item.done || (item.requested && item.requestStatus !== "confirmed")) return item;
+      // Earlier first-come check-ins stored their timestamp in the call ID.
+      const legacy = !item.notHere && item.callId?.match(/-(\d{13})$/);
+      const arrival = item.checkedInAt || (legacy && new Date(Number(legacy[1])).toISOString());
+      if (arrival && !item.notHere && dateKey(new Date(arrival)) === item.date) {
+        return { ...item, checkedInAt: arrival, notHere: false };
+      }
+      // Existing preferred-time bookings used to join the queue on approval.
+      if (item.date >= today) return { ...item, notHere: true };
+      return item;
+    });
   }
 
   function readSettings() {
@@ -41,6 +58,47 @@
       localStorage.setItem(settingsKey, JSON.stringify(settings));
       return settings;
     });
+  }
+
+  function phoneNumber(contact) {
+    const phone = String(contact || "").replace(/\D/g, "");
+    return phone.startsWith("63") && phone.length === 12 ? `0${phone.slice(2)}` : phone;
+  }
+
+  function patientIdentity(name, contact) {
+    const normalizedName = String(name || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    const phone = phoneNumber(contact);
+    return normalizedName && phone ? `identity:${normalizedName}|${phone}` : "";
+  }
+
+  // Called inside updateAppointments' schedule lock, including on duplicate attempts.
+  function requestIssue(saved, settings, request) {
+    const phone = phoneNumber(request.contact);
+    const patient = patientIdentity(request.name, phone);
+    if (!patient) return "Enter a name and phone number with digits.";
+    if (request.bookingMode !== settings.bookingMode) {
+      return "The clinic changed its booking options. Review the updated form and submit again.";
+    }
+    const now = Date.now();
+    const attempts = JSON.parse(localStorage.getItem(attemptsKey) || "{}");
+    for (const [key, state] of Object.entries(attempts)) {
+      state.times = state.times.filter((time) => time > now - attemptWindow);
+      if (!state.times.length && !(state.until > now)) delete attempts[key];
+    }
+    const state = attempts[phone] ??= { times: [] };
+    if (!(state.until > now)) {
+      state.times.push(now);
+      if (state.times.length > attemptLimit) state.until = now + suspensionDuration;
+      localStorage.setItem(attemptsKey, JSON.stringify(attempts));
+    }
+    if (state.until > now) {
+      return `Too many attempts. Requests for this number are paused until ${new Date(state.until).toLocaleTimeString()}. You can still check your request status.`;
+    }
+    const duplicate = saved.some((item) => item.requested && item.requestStatus !== "declined"
+      && item.date === request.date && (item.time || "") === request.time
+      && patientIdentity(item.name, item.contact) === patient);
+    if (duplicate) return "You already requested this slot. Check your request status on the booking page.";
+    return bookingIssue(availability(saved, settings, request.date, request.time));
   }
 
   function availability(appointments, settings, date, time = "", excludeId = null) {
@@ -94,16 +152,93 @@
     return appointment.bookingMode === "fcfs" ? "First come, first served" : formatTime(appointment.time);
   }
 
-  function arrivalLabel(appointment) {
-    if (appointment?.bookingMode !== "fcfs" || appointment.requestStatus !== "confirmed" || appointment.done) return "";
-    return appointment.notHere ? "Awaiting check-in" : "Checked in";
+  function arrivalTime(item) {
+    const date = new Date(item.checkedInAt);
+    return item.checkedInAt && dateKey(date) === item.date
+      ? new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(date) : "";
+  }
+
+  function arrivalLabel(item) {
+    if (item.done || (item.requested && item.requestStatus !== "confirmed")) return "";
+    if (item.notHere) return item.date < dateKey() ? "Not here" : "Awaiting check-in";
+    const time = arrivalTime(item);
+    return time ? `Arrived ${time}` : "";
+  }
+
+  function watchDay(root, onChange) {
+    let day = dateKey();
+    let timer;
+    function check() {
+      clearTimeout(timer);
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(check, midnight - now + 50);
+      if (day === dateKey(now)) return;
+      day = dateKey(now);
+      onChange(day);
+    }
+    check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    root.addEventListener("clinic:page-leave", () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    }, { once: true });
+  }
+
+  const callKey = (item) => item.callId || item.id;
+  const clinician = (item) => item.dentistId || "";
+
+  function dayQueue(items, date = dateKey()) {
+    const active = items.filter((item) => item.date === date && !item.done && !item.notHere
+      && (!item.requested || item.requestStatus === "confirmed"))
+      .sort((a, b) => (a.checkedInAt || "").localeCompare(b.checkedInAt || ""));
+    let state;
+    try { state = JSON.parse(localStorage.getItem(displayKey) || "{}"); }
+    catch { state = {}; }
+    if (state?.date !== date || date !== dateKey()) state = {};
+    const called = new Set(Array.isArray(state.calledIds) ? state.calledIds : []);
+    const current = new Set(Array.isArray(state.currentIds) ? state.currentIds : [state.currentId]);
+    const calling = active.filter((item) => current.has(callKey(item)));
+    const waiting = active.filter((item) => !called.has(callKey(item)));
+    const lines = new Map();
+    const positions = new Map();
+    for (const item of waiting) {
+      const id = clinician(item);
+      if (!lines.has(id)) lines.set(id, []);
+      positions.set(item.id, lines.get(id).push(item));
+    }
+    return { active, waiting, calling, lines, positions, called };
+  }
+
+  // Serialize calling with check-ins and edits across reception tabs.
+  function updateCalls(action, dentistId, date, expectedId) {
+    return withScheduleLock(() => {
+      if (date !== dateKey()) throw new Error("The day changed. Review today's queue.");
+      const { active, waiting, calling, called } = dayQueue(readAppointments(), date);
+      const matches = (item) => dentistId === null || clinician(item) === dentistId;
+      const current = new Set(calling.map(callKey));
+      if (action === "next") {
+        const next = waiting.find(matches);
+        if (!next || callKey(next) !== expectedId) throw new Error("The queue changed. Review the next patient.");
+        for (const item of calling) if (clinician(item) === clinician(next)) current.delete(callKey(item));
+        called.add(callKey(next));
+        current.add(callKey(next));
+      } else {
+        for (const item of active.filter(matches)) {
+          current.delete(callKey(item));
+          if (action === "reset") called.delete(callKey(item));
+        }
+      }
+      localStorage.setItem(displayKey, JSON.stringify({ date, currentIds: [...current], calledIds: [...called] }));
+    });
   }
 
   function mountCalendar(container, { selectedDate, minDate = "", getDay, onSelect }) {
-    const today = dateKey();
     const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
     const dayFormat = { dateStyle: "full" };
-    let currentMonth = monthOf(selectedDate || today);
+    let currentMonth = monthOf(selectedDate || dateKey());
     container.innerHTML = `
       <div class="booking-calendar-navigation">
         <button type="button" data-month="-1" aria-label="Previous month">‹</button>
@@ -129,6 +264,7 @@
     }
 
     function render(date, followSelection = false) {
+      const today = dateKey();
       selectedDate = date;
       if (followSelection && date) currentMonth = monthOf(date);
       const focusedDate = days.contains(document.activeElement) && document.activeElement.dataset.date;
@@ -181,7 +317,8 @@
   }
 
   window.clinicBooking = {
-    appointmentKey, settingsKey, readAppointments, readSettings, updateAppointments, updateSettings,
+    displayKey, callKey, clinician, dayQueue, updateCalls, watchDay, arrivalTime,
+    appointmentKey, settingsKey, readAppointments, readSettings, updateAppointments, updateSettings, requestIssue, patientIdentity,
     availability, bookingIssue, dentistName, dateKey, formatDate, formatTime, scheduleLabel, arrivalLabel, mountCalendar,
   };
 })();

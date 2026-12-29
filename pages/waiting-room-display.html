@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#071824" data-light-color="#eff7f7" data-dark-color="#071824" />
     <title>Now Calling | Orilla Dental Clinic</title>
     <script src="../scripts/theme.js"></script>
+    <script src="../scripts/booking.js"></script>
     <link rel="stylesheet" href="../styles/waiting-room.css" />
   </head>
   <body>
@@ -26,8 +27,7 @@
 
       <section class="next-panel" aria-live="polite" aria-atomic="true">
         <div class="next-icon" aria-hidden="true">→</div>
-        <div><p class="display-label">NEXT TO BE CALLED</p><h2 id="display-next-name">Please wait for your name</h2></div>
-        <span class="next-number" id="display-next-number"></span>
+        <div class="next-clinicians"><p class="display-label">NEXT BY CLINICIAN</p><h2 id="display-next-name">Please wait for your name</h2></div>
       </section>
 
       <footer class="display-footer">
@@ -37,45 +37,42 @@
     </main>
 
     <script>
-      const appointmentStorageKey = "orilla-dental-appointments-v1";
-      const displayStateKey = "orilla-dental-waiting-room-v1";
-      const today = new Date();
-      const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      document.querySelector("#display-date").textContent = new Intl.DateTimeFormat(undefined, {
-        weekday: "long", month: "long", day: "numeric",
-      }).format(today);
-
-      function readStored(key, fallback) {
-        try {
-          const value = JSON.parse(localStorage.getItem(key) || "null");
-          return value ?? fallback;
-        } catch (error) {
-          console.error(`Could not read ${key}:`, error);
-          return fallback;
+      const booking = window.clinicBooking;
+      function showNames(element, patients, settings, empty) {
+        element.replaceChildren();
+        if (!patients.length) element.textContent = empty;
+        for (const item of patients) {
+          const group = document.createElement("span");
+          group.textContent = item.name;
+          const dentist = document.createElement("small");
+          dentist.textContent = booking.dentistName(settings, item.dentistId);
+          group.append(dentist);
+          element.append(group);
         }
       }
 
       function renderBoard() {
-        const appointments = readStored(appointmentStorageKey, []);
-        const state = readStored(displayStateKey, { date: todayString, currentId: null, calledIds: [] });
-        const queue = Array.isArray(appointments) ? appointments.filter((item) =>
-          item && item.id && item.date === todayString && !item.done && !item.notHere &&
-          (!item.requested || item.requestStatus === "confirmed")
-        ) : [];
-        const current = state.date === todayString ? queue.find((item) => (item.callId || item.id) === state.currentId) : null;
-        const calledIds = new Set(state.date === todayString && Array.isArray(state.calledIds) ? state.calledIds : []);
-        const next = queue.find((item) => !calledIds.has(item.callId || item.id));
-        document.querySelector("#display-current-name").textContent = current ? current.name : "Please wait";
-        document.querySelector("#display-current-prompt").textContent = current
+        document.querySelector("#display-date").textContent = new Intl.DateTimeFormat(undefined, {
+          weekday: "long", month: "long", day: "numeric",
+        }).format(new Date());
+        let current = [], next = [], settings;
+        try {
+          settings = booking.readSettings();
+          const queue = booking.dayQueue(booking.readAppointments());
+          current = queue.calling;
+          next = [...queue.lines.values()].map((line) => line[0]);
+        } catch (error) { console.error("Could not load waiting room:", error); }
+        showNames(document.querySelector("#display-current-name"), current, settings, "Please wait");
+        showNames(document.querySelector("#display-next-name"), next, settings, "Please wait for your name");
+        document.querySelector("#display-current-prompt").textContent = current.length
           ? "Please proceed to the reception area."
           : "Our staff will call you shortly.";
-        document.querySelector("#display-next-name").textContent = next ? next.name : "Please wait for your name";
-        document.querySelector("#display-next-number").textContent = next ? "UP NEXT" : "";
       }
 
       window.addEventListener("storage", (event) => {
-        if (event.key === appointmentStorageKey || event.key === displayStateKey) renderBoard();
+        if ([booking.appointmentKey, booking.settingsKey, booking.displayKey, null].includes(event.key)) renderBoard();
       });
+      booking.watchDay(document.querySelector(".display-board"), renderBoard);
       window.addEventListener("focus", renderBoard);
       renderBoard();
 

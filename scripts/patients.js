@@ -102,14 +102,14 @@
     });
   }
 
-  // A form can stay open in one tab while an unused extra tooth is removed in another.
+  // Another tab may have merged this patient or removed an unused extra tooth.
   function writeToothRecord(patientId, numbers, write) {
     const extras = numbers.filter((id) => !teeth.has(id));
-    if (!extras.length) return transaction("records", "readwrite", write);
     return transaction(["records", "profiles"], "readwrite", (store, tx) => {
       const profile = tx.objectStore("profiles").get(patientId);
       profile.onsuccess = () => {
-        const saved = profile.result?.extraTeeth || [];
+        if (!profile.result) return tx.abort();
+        const saved = profile.result.extraTeeth || [];
         if (extras.some((id) => !saved.some((tooth) => tooth.id === id))) return tx.abort();
         write(store, tx);
       };
@@ -122,12 +122,7 @@
     return `${prefix}-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
   }
 
-  function identity(name, contact) {
-    const normalizedName = String(name || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
-    const phone = String(contact || "").replace(/\D/g, "");
-    const normalizedPhone = phone.startsWith("63") && phone.length === 12 ? `0${phone.slice(2)}` : phone;
-    return normalizedName && normalizedPhone ? `identity:${normalizedName}|${normalizedPhone}` : "";
-  }
+  const identity = window.clinicBooking.patientIdentity;
 
   function readInstallments() {
     const data = JSON.parse(localStorage.getItem(installmentKey) || "[]");
@@ -165,6 +160,76 @@
     }
     entries.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
     return { entries, byReference };
+  }
+
+  function patientLinks(entry) {
+    return [...entry.links, ...entry.sources.flatMap((source) => [source.key, source.identity]), identity(entry.name, entry.contact)].filter(Boolean);
+  }
+
+  function matchesPatient(entry, term) {
+    return [entry, ...(entry.mergedProfiles || [])].some((profile) =>
+      [profile.name, profile.contact, profile.previousContact, profile.id].join(" ").toLocaleLowerCase().includes(term));
+  }
+
+  async function mergeProfiles(source, target, contact) {
+    const { key, sources, ...merged } = structuredClone(target);
+    merged.contact = contact;
+    merged.updatedAt = new Date().toISOString();
+    merged.links = [...new Set([...patientLinks(target), ...patientLinks(source), source.key,
+      identity(target.name, contact)].filter(Boolean))];
+    for (const field of ["birthDate", "email"]) merged[field] ||= source[field] || "";
+    if (!target.clinicianId && source.clinicianId) {
+      merged.clinicianId = source.clinicianId;
+      merged.clinicianName = source.clinicianName;
+    }
+    merged.mergedProfiles = [...(target.mergedProfiles || []), ...(source.mergedProfiles || []), {
+      id: source.id, name: source.name, contact: source.contact, email: source.email, birthDate: source.birthDate,
+      clinicianName: source.clinicianName, notes: source.notes, mergedAt: merged.updatedAt,
+      previousContact: target.contact !== contact ? target.contact : "",
+    }];
+
+    // Extra tooth IDs are local to each patient. Never conflate two E1s.
+    const remap = new Map();
+    merged.extraTeeth ||= [];
+    merged.nextExtraTooth ||= 1;
+    for (const tooth of source.extraTeeth || []) {
+      const id = `E${merged.nextExtraTooth++}`;
+      remap.set(tooth.id, id);
+      merged.extraTeeth.push({ ...tooth, id });
+    }
+    const mappedTeeth = (record) => toothNumbers(record).map((id) => remap.get(id) || id);
+    merged.appointmentTeeth ||= {};
+    for (const [id, numbers] of Object.entries(source.appointmentTeeth || {})) {
+      merged.appointmentTeeth[id] = [...new Set([...toothNumbers(merged.appointmentTeeth[id]), ...mappedTeeth(numbers)])];
+    }
+
+    // Transfer unique links and chart data together. Any conflict rolls back both profiles.
+    await transaction(["profiles", "records"], "readwrite", (profiles, tx) => {
+      for (const profile of [target, source]) {
+        if (!profile.id) continue;
+        const read = profiles.get(profile.id);
+        read.onsuccess = () => {
+          if (!read.result || read.result.updatedAt !== profile.updatedAt) tx.abort();
+        };
+      }
+      if (source.id) {
+        profiles.delete(source.id);
+        const records = tx.objectStore("records");
+        const cursor = records.index("patient").openCursor(source.id);
+        cursor.onsuccess = () => {
+          const row = cursor.result;
+          if (!row) return;
+          const record = row.value;
+          record.patientId = target.id;
+          record.teeth = mappedTeeth(record);
+          delete record.tooth;
+          row.update(record);
+          row.continue();
+        };
+      }
+      profiles.put(merged);
+    });
+    notifyChange();
   }
 
   function element(tag, value = "", className = "") {
@@ -362,22 +427,23 @@
   }
 
   async function readActivity(events, patientId) {
-    const [profiles, records] = await Promise.all([
-      transaction("profiles", "readonly", (store) => store.getAll()),
-      transaction("records", "readonly", (store) => patientId
-        ? store.index("patient").getAll(patientId) : store.getAll()),
-    ]);
+    const profiles = await transaction("profiles", "readonly", (store) => store.getAll());
     const patients = new Map(profiles.map((profile) => [profile.id, profile]));
     const { byReference } = createDirectory(profiles);
+    // Bookmarks may still refer to a previous ID after a merge.
+    const canonicalId = (id) => byReference.get(`patient:${id}`)?.id || id;
+    patientId = canonicalId(patientId);
     const patient = patients.get(patientId);
     if (patientId && !patient) return { entries: [], patient: null };
+    const records = await transaction("records", "readonly", (store) => patientId
+      ? store.index("patient").getAll(patientId) : store.getAll());
     const entries = [];
     for (const event of events) {
       // Prefer explicit links over demographics, which can change after a visit.
       const owner = byReference.get(`appointment:${event.appointmentId}`)
         || byReference.get(`installment:${event.loanId}`)
         || byReference.get(identity(event.patientName, event.contact));
-      const id = event.patientId || owner?.id;
+      const id = canonicalId(event.patientId) || owner?.id;
       if (patientId && id !== patientId) continue;
       const linked = event.appointmentId && patients.get(id)?.appointmentTeeth?.[event.appointmentId];
       const numbers = event.eventType === "appointment" ? toothNumbers(linked) : [];
@@ -454,6 +520,10 @@
     const detail = root.querySelector("#patient-detail");
     const message = root.querySelector("#patients-message");
     const profileForm = document.querySelector("#patient-profile-form");
+    const mergeForm = document.querySelector("#patient-merge-form");
+    const mergeTarget = mergeForm.elements.destination;
+    const mergePhone = mergeForm.elements.phone;
+    const mergeSubmit = mergeForm.querySelector("[type=submit]");
     const extraForm = document.querySelector("#extra-tooth-form");
     const removeExtra = extraForm.querySelector("#remove-extra-tooth");
     const entryForm = document.querySelector("#patient-entry-form");
@@ -470,6 +540,8 @@
     let entries = [];
     let selected = null;
     let editingProfile = null;
+    let mergeSource = null;
+    let mergeCandidates = [];
     let editingExtra = null;
     let recordPatient = null;
     let procedurePatient = null;
@@ -513,7 +585,7 @@
 
     function renderDirectory() {
       const term = search.value.trim().toLocaleLowerCase();
-      const results = entries.filter((entry) => `${entry.name} ${entry.contact || ""} ${entry.id || ""}`.toLocaleLowerCase().includes(term));
+      const results = entries.filter((entry) => matchesPatient(entry, term));
       directory.replaceChildren();
       if (!results.length) directory.append(element("p", term ? "No patients match this search." : "No patients added yet.", "workspace-empty"));
       results.forEach((entry) => {
@@ -556,6 +628,72 @@
       profileForm.closest("dialog").showModal();
       profileForm.elements.name.focus();
     }
+
+    function profileLabel(entry) {
+      return [entry.name, entry.contact, entry.birthDate && formatDate(entry.birthDate), entry.id || "Profile pending"].filter(Boolean).join(" · ");
+    }
+
+    function updateMergePhone() {
+      const target = mergeCandidates.find((entry) => entry.id === mergeTarget.value);
+      const phones = target ? [...new Set([target.contact, mergeSource.contact].filter(Boolean))] : [];
+      mergePhone.replaceChildren(...phones.map((number) => new Option(number, number)));
+      if (!phones.length) mergePhone.add(new Option(target ? "No number on file" : "Choose a profile first", ""));
+      mergePhone.disabled = phones.length < 2;
+      mergeSubmit.disabled = !target;
+    }
+
+    function filterMergeTargets() {
+      const term = mergeForm.elements.filter.value.trim().toLocaleLowerCase();
+      const matches = mergeCandidates.filter((entry) => matchesPatient(entry, term));
+      mergeTarget.replaceChildren(new Option(matches.length ? "Choose a profile" : "No matching profiles", ""));
+      for (const entry of matches) mergeTarget.add(new Option(profileLabel(entry), entry.id));
+      updateMergePhone();
+    }
+
+    function openMergeForm(entry) {
+      mergeSource = entry;
+      mergeCandidates = entries.filter((item) => item.id && item.id !== entry.id);
+      mergeForm.reset();
+      mergeForm.querySelector("#merge-source").textContent = `Merge from · ${profileLabel(entry)}`;
+      announce("", false, mergeForm.querySelector("[data-dialog-message]"));
+      filterMergeTargets();
+      mergeForm.closest("dialog").showModal();
+      mergeForm.elements.filter.focus();
+    }
+
+    mergeForm.elements.filter.addEventListener("input", filterMergeTargets);
+    mergeTarget.addEventListener("change", updateMergePhone);
+    mergeForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const source = mergeSource;
+      const target = mergeCandidates.find((entry) => entry.id === mergeTarget.value);
+      if (!target || mergeSubmit.disabled) return;
+      const contact = mergePhone.value;
+      const error = mergeForm.querySelector("[data-dialog-message]");
+      const differentBirthDates = source.birthDate && target.birthDate && source.birthDate !== target.birthDate;
+      const accepted = await window.clinicDialogs.confirm({
+        title: differentBirthDates ? "Dates of birth differ. Merge anyway?" : "Merge these patient records?",
+        message: `Move ${profileLabel(source)} into ${profileLabel(target)}. Keep ${contact || "no phone number"}. The destination profile takes precedence. This cannot be undone.`,
+        accept: "Merge records", danger: true,
+      });
+      if (!accepted) return;
+      if (!entries.includes(source) || !entries.includes(target)) {
+        return announce("The directory changed. Close this window and review both entries again.", true, error);
+      }
+      mergeSubmit.disabled = true;
+      try {
+        await mergeProfiles(source, target, contact);
+      } catch (err) {
+        announce("Merge canceled. Check for changes or a phone number linked to another profile. Both records are unchanged.", true, error);
+        return;
+      } finally { mergeSubmit.disabled = false; }
+      mergeForm.closest("dialog").close();
+      if (!root.isConnected) return;
+      search.value = "";
+      updateReference(target);
+      announce(`Records merged into ${target.name} · ${target.id}.`);
+      refresh(true);
+    });
 
     function fillToothSpaces(position = "") {
       const set = extraForm.elements.dentition.value;
@@ -771,10 +909,10 @@
       });
       if (!approved) return;
       try {
-        await transaction("records", "readwrite", (store) => {
+        await transaction("records", "readwrite", (store, tx) => {
           const request = store.get(record.id);
           request.onsuccess = () => {
-            if (!request.result) return;
+            if (request.result?.patientId !== record.patientId) return tx.abort();
             const updated = { ...request.result, attachments: filesFor(request.result).filter((item) => item.id !== file.id) };
             delete updated.attachment;
             store.put(updated);
@@ -842,7 +980,8 @@
           target?.focus({ preventScroll: true });
         }));
       }
-      if (allowRemoveRecord) row.append(linkToothButton(record), removeRecordButton(record));
+      if (record.kind === "visit" && !showFiles) row.append(linkToothButton(record));
+      if (allowRemoveRecord) row.append(removeRecordButton(record));
       return row;
     }
 
@@ -878,7 +1017,14 @@
           danger: true,
         })) return;
         try {
-          await transaction("records", "readwrite", (store) => store.delete(record.id));
+          await transaction("records", "readwrite", (store, tx) => {
+            const request = store.get(record.id);
+            request.onsuccess = () => {
+              if (request.result?.patientId !== record.patientId) return tx.abort();
+              store.delete(record.id);
+            };
+            return request;
+          });
           notifyChange();
           announce(isProcedure ? "Procedure note removed." : "Record removed.");
           renderDetails();
@@ -1056,14 +1202,18 @@
       const guidance = element("p", "", "workspace-muted");
       function beginSelection(numbers) {
         selecting = true;
+        selectedTooth = "";
         for (const id of numbers) selection.add(id);
         draw();
       }
-      const multiple = button("Select multiple", "table-button select-multiple", () => {
-        if (!selecting) return beginSelection(selectedTooth ? [selectedTooth] : []);
+      function exitSelection() {
         selecting = false;
         selection.clear();
         draw();
+      }
+      const multiple = button("Select multiple", "table-button select-multiple", () => {
+        if (selecting) exitSelection();
+        else beginSelection(selectedTooth ? [selectedTooth] : []);
       });
       const quickSelect = element("div", "", "arch-shortcuts");
       quickSelect.append(element("strong", "Select an entire arch"),
@@ -1089,6 +1239,13 @@
       selectedNumbers.setAttribute("role", "status");
       const selectionActions = element("div", "", "tooth-actions");
       const clear = button("Clear", "table-button", () => {
+        selectedTooth = "";
+        if (chartView === "wireframe") {
+          exitSelection();
+          shortcuts.querySelector("button").focus({ preventScroll: true });
+          quickSelect.scrollIntoView({ block: "nearest" });
+          return;
+        }
         selection.clear();
         updateSelection();
         diagram.querySelector('[tabindex="0"]').focus();
@@ -1114,6 +1271,7 @@
 
       function updateSelection() {
         feedback.hidden = true;
+        quickSelect.hidden = chartView !== "wireframe" || selection.size > 0;
         bulkEditor.replaceChildren(conditionEditor(entry, [...selection], currentConditions, conditionsSaved, true));
         selectedNumbers.textContent = selection.size ? toothLabel([...selection]) : "No teeth selected";
         clear.disabled = addNote.disabled = addVisit.disabled = !selection.size;
@@ -1123,12 +1281,16 @@
       }
 
       function chooseTooth(number, control) {
-        if (!selecting) return showTooth(number, true);
-        if (selection.has(number)) selection.delete(number);
-        else selection.add(number);
+        if (!selecting) {
+          if (selectedTooth !== number) return showTooth(number, true);
+          showTooth("");
+        } else {
+          if (selection.has(number)) selection.delete(number);
+          else selection.add(number);
+          updateSelection();
+        }
         diagram.querySelector('[tabindex="0"]').tabIndex = -1;
         control.tabIndex = 0;
-        updateSelection();
       }
 
       function showTooth(number, reveal = false) {
@@ -1181,17 +1343,16 @@
             return row;
           });
         }
-        history.append(button("Back to teeth", "table-button back-to-teeth", () => {
-          const active = diagram.querySelector('[aria-pressed="true"]');
-          diagram.querySelector('[tabindex="0"]').tabIndex = -1;
-          active.tabIndex = 0;
-          active.focus({ preventScroll: true });
-          active.scrollIntoView({ block: "center" });
-        }));
-        if (reveal) {
-          history.focus({ preventScroll: true });
-          heading.scrollIntoView({ block: "nearest" });
+        if (chartView === "wireframe" && dentition === "primary") {
+          history.append(button("Back to teeth", "table-button back-to-teeth", () => {
+            const active = diagram.querySelector('[aria-pressed="true"]');
+            diagram.querySelector('[tabindex="0"]').tabIndex = -1;
+            active.tabIndex = 0;
+            active.focus({ preventScroll: true });
+            active.scrollIntoView({ block: "center" });
+          }));
         }
+        if (reveal) heading.scrollIntoView({ block: "nearest" });
       }
 
       function draw() {
@@ -1202,7 +1363,7 @@
         body.dataset.view = chartView;
         viewSwitch.querySelectorAll("button").forEach((tab) => tab.setAttribute("aria-pressed", String(tab.dataset.view === chartView)));
         guidance.textContent = selecting ? "Choose teeth to set a condition or record one procedure. Select a tooth again to remove it."
-          : "Select a tooth to set its condition, review procedures or add a note.";
+          : "Select a tooth to review its history or add a note. Select it again to deselect.";
         selectionBar.hidden = !selecting;
         addExtra.hidden = selecting;
         for (const tab of switcher.querySelectorAll("button")) {
@@ -1383,6 +1544,9 @@
       const actions = element("div", "", "profile-actions");
       actions.append(button(entry.id ? "Edit profile" : "Create profile",
         entry.id ? "table-button dialog-trigger" : "primary-btn dialog-trigger", () => openProfileForm(entry)));
+      if (entries.some((item) => item.id && item.id !== entry.id)) {
+        actions.append(button("Merge to", "table-button dialog-trigger", () => openMergeForm(entry)));
+      }
       if (entry.id) actions.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)));
       heading.append(title, actions);
       profile.append(heading);
@@ -1437,7 +1601,7 @@
           if (filesFor(record).length) files.push(record);
         } else files.push(record);
       });
-      const links = new Set([...entry.links, ...entry.sources.flatMap((source) => [source.key, source.identity]), identity(entry.name, entry.contact)].filter(Boolean));
+      const links = new Set(patientLinks(entry));
       const today = booking.dateKey();
       let settings;
       let outstanding = 0;
@@ -1449,10 +1613,11 @@
           const status = unconfirmed ? (item.requestStatus === "declined" ? "Declined" : "Pending")
             : item.done ? "Completed" : booking.arrivalLabel(item) || (item.notHere ? "Not here" : "Scheduled");
           const clinician = item.dentistId ? booking.dentistName(settings, item.dentistId) : "";
-          const info = [formatDate(item.date), booking.scheduleLabel(item), clinician].filter(Boolean).join(" · ");
+          const arrival = booking.arrivalTime(item);
+          const info = [formatDate(item.date), booking.scheduleLabel(item), clinician, item.done && arrival && `Arrived ${arrival}`].filter(Boolean).join(" · ");
           if (status === "Completed") addCompletedVisit(item.id, item.reason || "Appointment", item.date || "", clinician, info);
           else visitRows.push({ date: item.date || "", row: historyRow(item.reason || "Appointment", info, status) });
-          if (!unconfirmed && !item.done && (!item.notHere || item.bookingMode === "fcfs")
+          if (!unconfirmed && !item.done
             && item.date >= today && (!nextDate || item.date < nextDate)) nextDate = item.date;
         } else if (Number.isFinite(Number(item.amount)) && Number.isFinite(Number(item.paid))) {
           const balance = Math.max(0, Number(item.amount) - Number(item.paid));
@@ -1485,6 +1650,15 @@
       const fileCount = entry.id ? records.reduce((total, record) => total + filesFor(record).length, 0) : null;
       profile.append(renderSnapshot(entry, visitRows, nextDate, outstanding, fileCount));
       if (entry.notes) profile.append(element("p", entry.notes, "patient-note"));
+      if (entry.mergedProfiles?.length) {
+        const previous = element("details", "", "merged-profiles");
+        previous.append(element("summary", `Merged records (${entry.mergedProfiles.length})`));
+        for (const item of entry.mergedProfiles) {
+          const info = [profileLabel(item), item.email, item.clinicianName, item.previousContact && `Previous phone ${item.previousContact}`];
+          previous.append(element("p", [info.filter(Boolean).join(" · "), item.notes].filter(Boolean).join("\n"), "patient-note"));
+        }
+        profile.append(previous);
+      }
       const chart = element("div", "", "patient-chart-grid");
       if (entry.id) {
         detail.append(dentalChart(entry, [...records, ...linkedVisits].sort(newestFirst), focusTooth));
@@ -1535,7 +1709,7 @@
       }
     }
 
-    for (const form of [profileForm, extraForm, entryForm, procedureForm, linkForm]) {
+    for (const form of [profileForm, mergeForm, extraForm, entryForm, procedureForm, linkForm]) {
       form.querySelectorAll("[data-close-dialog]").forEach((item) => item.addEventListener("click", () => form.closest("dialog").close()));
     }
     newPatient.disabled = true;
@@ -1565,6 +1739,7 @@
         id: current?.id || createId("PT"), updatedAt: new Date().toISOString(),
         clinicianId: current?.clinicianId || "", clinicianName: current?.clinicianName || "",
         appointmentTeeth: current?.appointmentTeeth || {},
+        mergedProfiles: current?.mergedProfiles || [],
         extraTeeth: current?.extraTeeth || [], nextExtraTooth: current?.nextExtraTooth || 1,
       };
       for (const name of ["name", "contact", "email", "birthDate", "notes"]) profile[name] = String(fields.get(name)).trim();

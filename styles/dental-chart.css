@@ -117,7 +117,11 @@ html[data-theme="dark"] .dental-chart {
   background: var(--tooth-mark);
 }
 .tooth-button.has-records::before { position: absolute; right: 3px; top: 4px; box-shadow: 0 0 0 2px var(--booking-surface); }
-.tooth-button:hover, .tooth-button[aria-pressed="true"] {
+@media (hover: hover) {
+  .tooth-button:hover { border-color: var(--booking-accent); }
+  [data-view="wireframe"] .tooth-button:hover .tooth-outline { stroke: var(--booking-accent); }
+}
+.tooth-button[aria-pressed="true"] {
   --tooth-line: var(--booking-accent);
   color: var(--booking-accent);
   border-color: currentColor;
@@ -328,7 +332,7 @@ html[data-theme="dark"] .tooth-button:not([data-condition="unset"]) {
   border: 1px solid var(--booking-surface);
 }
 [data-view="wireframe"] .tooth-button.has-records::before { z-index: 1; right: 9%; top: 8%; }
-[data-view="wireframe"] .tooth-button:is(:hover, [aria-pressed="true"]) .tooth-outline {
+[data-view="wireframe"] .tooth-button[aria-pressed="true"] .tooth-outline {
   stroke: var(--booking-accent);
   stroke-width: 3;
 }

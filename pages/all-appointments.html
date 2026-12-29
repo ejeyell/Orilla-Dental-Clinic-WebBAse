@@ -122,7 +122,7 @@
 
     <script>
       const booking = window.clinicBooking;
-      const localDate = booking.dateKey();
+      let localDate = booking.dateKey();
       const search = document.querySelector("#appointment-search");
       document.querySelector("#today-link").href = `index.html?date=${encodeURIComponent(localDate)}`;
 
@@ -162,7 +162,8 @@
         name.textContent = appointment.name;
         const meta = document.createElement("span");
         const dentist = appointment.dentistId ? booking.dentistName(settings, appointment.dentistId) : "";
-        meta.textContent = [appointment.contact, appointment.reason, dentist].filter(Boolean).join(" · ");
+        const arrived = booking.arrivalTime(appointment);
+        meta.textContent = [appointment.contact, appointment.reason, dentist, appointment.done && arrived && `Arrived ${arrived}`].filter(Boolean).join(" · ");
         details.append(name, meta);
 
         const status = document.createElement("span");
@@ -172,8 +173,7 @@
         status.textContent = appointment.requested && requestStatus === "pending" ? "Pending request"
           : appointment.requested && requestStatus === "declined" ? "Request declined"
             : appointment.done ? "Finished"
-              : appointment.requested && requestStatus === "confirmed" ? arrival || "Request confirmed"
-                : appointment.notHere ? "Not here" : "Scheduled";
+              : arrival || (appointment.requested ? "Request confirmed" : "Scheduled");
         if (appointment.requested && requestStatus === "pending") status.classList.add("status-request-pending");
         else if (appointment.requested && requestStatus === "declined") status.classList.add("status-request-declined");
         else if (appointment.done) status.classList.add("status-finished");
@@ -283,6 +283,11 @@
           `${filtered.length} ${filtered.length === 1 ? "appointment" : "appointments"} shown`;
       }
 
+      booking.watchDay(search.closest(".main-panel"), (day) => {
+        localDate = day;
+        document.querySelector("#today-link").href = `index.html?date=${day}`;
+        renderAppointments();
+      });
       search.addEventListener("input", renderAppointments);
       document.querySelector("#appointment-period").addEventListener("change", renderAppointments);
       document.querySelector("#appointment-reason").addEventListener("change", renderAppointments);
