@@ -291,7 +291,7 @@
         button.dataset.date = key;
         button.textContent = String(day);
         button.disabled = disabled || (customerView && full);
-        if (customerView) button.tabIndex = -1;
+        button.tabIndex = -1;
         button.classList.toggle("has-bookings", !customerView && booked > 0);
         button.classList.toggle("is-full", full);
         button.setAttribute("aria-pressed", String(key === selectedDate));
@@ -301,32 +301,27 @@
         button.setAttribute("aria-label", `${formatDate(key, dayFormat)}${status}`);
         if (day === 1) button.style.gridColumnStart = String(currentMonth.getDay() + 1);
         days.append(button);
-        if (!customerView && key === focusedDate) button.focus({ preventScroll: true });
       }
-      if (customerView) {
-        const tabStop = Array.from(days.children).find((day) => !day.disabled && day.dataset.date === focusedDate)
-          || days.querySelector('[aria-pressed="true"]:enabled') || days.querySelector("button:enabled");
-        if (tabStop) tabStop.tabIndex = 0;
-        if (focusedDate) (tabStop || next).focus({ preventScroll: true });
-      }
+      const tabStop = Array.from(days.children).find((day) => !day.disabled && day.dataset.date === focusedDate)
+        || days.querySelector('[aria-pressed="true"]:enabled') || days.querySelector("button:enabled");
+      if (tabStop) tabStop.tabIndex = 0;
+      if (focusedDate) (tabStop || next).focus({ preventScroll: true });
     }
 
-    // Give the booking form one calendar tab stop, even in a month with 31 openings.
-    if (customerView) {
-      days.setAttribute("aria-label", "Days of the month. Use arrow keys to move and Enter to select.");
-      days.addEventListener("keydown", (event) => {
-        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
-        if (!step || !event.target.dataset.date) return;
-        event.preventDefault();
-        let index = Array.prototype.indexOf.call(days.children, event.target) + step;
-        while (days.children[index]?.disabled) index += step;
-        const destination = days.children[index];
-        if (!destination) return;
-        event.target.tabIndex = -1;
-        destination.tabIndex = 0;
-        destination.focus();
-      });
-    }
+    // Give each calendar one tab stop, even when the entire month is available.
+    days.setAttribute("aria-label", "Days of the month. Use arrow keys to move and Enter to select.");
+    days.addEventListener("keydown", (event) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+      if (!step || !event.target.dataset.date) return;
+      event.preventDefault();
+      let index = Array.prototype.indexOf.call(days.children, event.target) + step;
+      while (days.children[index]?.disabled) index += step;
+      const destination = days.children[index];
+      if (!destination) return;
+      event.target.tabIndex = -1;
+      destination.tabIndex = 0;
+      destination.focus();
+    });
 
     container.addEventListener("click", (event) => {
       const button = event.target.closest("button");

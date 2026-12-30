@@ -112,7 +112,10 @@
       function setClinicStatus(status, save = true) {
         const selectedStatus = status === "closed" ? "closed" : "open";
         if (save) {
-          try { localStorage.setItem(clinicStatusKey, selectedStatus); }
+          try {
+            localStorage.setItem(clinicStatusKey, selectedStatus);
+            window.dispatchEvent(new Event("clinic:availability-changed"));
+          }
           catch (error) {
             clinicStatusFeedback.textContent = "The clinic status could not be saved.";
             return;

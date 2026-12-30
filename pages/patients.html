@@ -91,8 +91,8 @@
       <form id="patient-merge-form" class="dialog-form-grid" method="post">
         <div class="dialog-heading"><h2 id="patient-merge-heading">Merge patient records</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close merge form">×</button></div>
         <p class="dialog-description" id="merge-source"></p>
-        <label class="dialog-wide">Find a saved profile
-          <input type="search" name="filter" placeholder="Name, phone, or patient ID" autocomplete="off" />
+        <label class="dialog-wide">Profiles with the same full name
+          <input type="search" name="filter" placeholder="Filter by phone or patient ID" autocomplete="off" />
         </label>
         <label class="dialog-wide">Merge to
           <select name="destination" class="booking-select" required></select>
@@ -100,7 +100,7 @@
         <label class="dialog-wide">Phone number to keep
           <select name="phone" class="booking-select" disabled></select>
         </label>
-        <p class="dialog-description">The selected profile keeps its ID. Both charts, files, visits and installments will be available together. Check that both records belong to the same person.</p>
+        <p class="dialog-description">Confirm both records belong to the same person. The selected profile keeps its ID and combines both charts, files, visits and installments.</p>
         <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
         <div class="dialog-actions"><button class="cancel-btn" type="button" data-close-dialog>Cancel</button><button class="primary-btn" type="submit">Review merge</button></div>
       </form>

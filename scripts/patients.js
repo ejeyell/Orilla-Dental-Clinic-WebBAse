@@ -124,6 +124,61 @@
 
   const identity = window.clinicBooking.patientIdentity;
 
+  function newProfile() {
+    return {
+      id: createId("PT"), updatedAt: new Date().toISOString(),
+      name: "", contact: "", email: "", birthDate: "", notes: "",
+      clinicianId: "", clinicianName: "", links: [], appointmentTeeth: {},
+      mergedProfiles: [], followUps: [], extraTeeth: [], nextExtraTooth: 1,
+    };
+  }
+
+  // Read and claim visit links in a single IndexedDB transaction. Reopening a
+  // visit, retrying a write or opening a second staff tab must reuse its chart.
+  async function syncCompletedProfiles() {
+    const booking = window.clinicBooking;
+    const visits = booking.readAppointments().filter((item) => item.done && item.id && item.name?.trim()
+      && (!item.requested || item.requestStatus === "confirmed"));
+    if (!visits.length) return;
+    const settings = booking.readSettings();
+    const changed = new Set();
+    await transaction("profiles", "readwrite", (store) => {
+      const read = store.getAll();
+      read.onsuccess = () => {
+        const links = new Map(read.result.flatMap((profile) => profile.links.map((link) => [link, profile])));
+        for (const visit of visits) {
+          const key = `appointment:${visit.id}`;
+          if (links.has(key)) continue;
+          const patient = identity(visit.name, visit.contact);
+          let profile = patient && links.get(patient);
+          if (!profile) {
+            profile = newProfile();
+            profile.name = visit.name.trim();
+            profile.contact = visit.contact || "";
+            const dentist = settings.dentists.find((item) => item.id === visit.dentistId);
+            if (dentist) {
+              profile.clinicianId = dentist.id;
+              profile.clinicianName = dentist.name;
+            }
+            if (patient) {
+              profile.links.push(patient);
+              links.set(patient, profile);
+            }
+          }
+          profile.links.push(key);
+          links.set(key, profile);
+          changed.add(profile);
+        }
+        for (const profile of changed) {
+          profile.updatedAt = new Date(Math.max(Date.now(), (Date.parse(profile.updatedAt) || 0) + 1)).toISOString();
+          store.put(profile);
+        }
+      };
+      return read;
+    });
+    if (changed.size) notifyChange();
+  }
+
   function readInstallments() {
     const data = JSON.parse(localStorage.getItem(installmentKey) || "[]");
     return Array.isArray(data) ? data : [];
@@ -171,7 +226,23 @@
       [profile.name, profile.contact, profile.previousContact, profile.id].join(" ").toLocaleLowerCase().includes(term));
   }
 
+  function patientNameKey(name) {
+    return (name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  }
+
+  function canMerge(source, target) {
+    const name = patientNameKey(source?.name);
+    return Boolean(name && target?.id && source.id !== target.id && name === patientNameKey(target.name));
+  }
+
   async function mergeProfiles(source, target, contact) {
+    if (!canMerge(source, target)) throw new Error("The full names must match.");
+    if (!source.id) {
+      const current = collectSources().find((item) => item.key === source.key);
+      if (!current || !canMerge(current.item, target) || current.item.contact !== source.contact) {
+        throw new Error("The pending profile changed.");
+      }
+    }
     const { key, sources, ...merged } = structuredClone(target);
     merged.contact = contact;
     merged.updatedAt = new Date().toISOString();
@@ -210,7 +281,8 @@
         if (!profile.id) continue;
         const read = profiles.get(profile.id);
         read.onsuccess = () => {
-          if (!read.result || read.result.updatedAt !== profile.updatedAt) tx.abort();
+          if (!read.result || read.result.updatedAt !== profile.updatedAt
+            || patientNameKey(read.result.name) !== patientNameKey(target.name)) tx.abort();
         };
       }
       if (source.id) {
@@ -728,7 +800,7 @@
 
     function openMergeForm(entry) {
       mergeSource = entry;
-      mergeCandidates = entries.filter((item) => item.id && item.id !== entry.id);
+      mergeCandidates = entries.filter((item) => canMerge(entry, item));
       mergeForm.reset();
       mergeForm.querySelector("#merge-source").textContent = `Merge from · ${profileLabel(entry)}`;
       announce("", false, mergeForm.querySelector("[data-dialog-message]"));
@@ -743,7 +815,7 @@
       event.preventDefault();
       const source = mergeSource;
       const target = mergeCandidates.find((entry) => entry.id === mergeTarget.value);
-      if (!target || mergeSubmit.disabled) return;
+      if (!canMerge(source, target) || mergeSubmit.disabled) return;
       const contact = mergePhone.value;
       const error = mergeForm.querySelector("[data-dialog-message]");
       const differentBirthDates = source.birthDate && target.birthDate && source.birthDate !== target.birthDate;
@@ -1627,7 +1699,7 @@
       const actions = element("div", "", "profile-actions");
       actions.append(button(entry.id ? "Edit profile" : "Create profile",
         entry.id ? "table-button dialog-trigger" : "primary-btn dialog-trigger", () => openProfileForm(entry)));
-      if (entries.some((item) => item.id && item.id !== entry.id)) {
+      if (entries.some((item) => canMerge(entry, item))) {
         actions.append(button("Merge to", "table-button dialog-trigger", () => openMergeForm(entry)));
       }
       if (entry.id) actions.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)));
@@ -1818,14 +1890,8 @@
       event.preventDefault();
       const current = editingProfile;
       const fields = new FormData(profileForm);
-      const profile = {
-        id: current?.id || createId("PT"), updatedAt: new Date().toISOString(),
-        clinicianId: current?.clinicianId || "", clinicianName: current?.clinicianName || "",
-        appointmentTeeth: current?.appointmentTeeth || {},
-        mergedProfiles: current?.mergedProfiles || [],
-        followUps: current?.followUps || [],
-        extraTeeth: current?.extraTeeth || [], nextExtraTooth: current?.nextExtraTooth || 1,
-      };
+      const { key, sources, ...profile } = current?.id ? current : newProfile();
+      profile.updatedAt = new Date().toISOString();
       for (const name of ["name", "contact", "email", "birthDate", "notes"]) profile[name] = String(fields.get(name)).trim();
       const errorMessage = profileForm.querySelector("[data-dialog-message]");
       if (!profile.name) return announce("Enter the patient’s name.", true, errorMessage);
@@ -1970,5 +2036,10 @@
     refresh(true);
   }
 
-  window.clinicPatients = { mount, readActivity, followUpList, saveFollowUp, changeKey };
+  window.clinicPatients = { mount, readActivity, followUpList, saveFollowUp, changeKey, syncCompletedProfiles };
+  // Include visits finished before automatic profiles were introduced. Also
+  // retry if a previous visit was saved while patient storage was unavailable.
+  if (canAccessAdmin) syncCompletedProfiles().catch((error) => {
+    console.warn("Could not create profiles for completed visits.", error);
+  });
 })();

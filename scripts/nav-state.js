@@ -17,12 +17,9 @@
     const title = group.querySelector(":scope > summary");
     if (!title) return;
     const key = title.textContent.trim();
-    if (group.querySelector('[aria-current="page"]')) {
-      group.open = true;
-    } else if (Object.prototype.hasOwnProperty.call(state, key)) {
-      group.open = Boolean(state[key]);
-    }
+    group.open = Boolean(group.querySelector('[aria-current="page"]')) || state[key] !== false;
     group.addEventListener("toggle", () => {
+      if (group.closest(".nav-rail")) return;
       state = readState();
       state[key] = group.open;
       try {
@@ -50,6 +47,7 @@
     customers: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20v-1.4a5.5 5.5 0 0 1 11 0V20zM16 5.3a3.2 3.2 0 0 1 0 6.1m1 3.1a5.5 5.5 0 0 1 3.5 5.1V20h-3"/>',
     installments: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M3 10h18M6 15h4"/>',
     menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    sidebar: '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/>',
     history: '<path d="M3.5 11a8.5 8.5 0 1 1 1.8 5.8"/><path d="M3.5 5.5V11h5.5M12 7v5l3.5 2"/>',
     controls: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-2-13 5 2.5-5 2.5z"/>',
     dentists: '<path d="M5 3v6a5 5 0 0 0 10 0V3m-10 0h2m8 0h-2m-3 11v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="12.5" r="2.5"/>',
@@ -92,6 +90,9 @@
   };
   const menu = document.querySelector(".nav-menu");
   const sidebar = menu.closest(".sidebar");
+  const brand = sidebar.querySelector(".brand-block");
+  brand.querySelector(".brand-mark").src = "../customer-page/dental-icon.svg";
+  brand.querySelector(".brand-name").textContent = "Orilla Dental Clinic";
   let followUps = menu.querySelector('a[href="follow-ups.html"]');
   if (!followUps) {
     followUps = document.createElement("a");
@@ -130,17 +131,74 @@
   }
   menu.querySelectorAll("a.nav-item").forEach((link) => {
     const icon = linkIcons[link.getAttribute("href")];
-    if (icon) link.prepend(createIcon(iconMarkup[icon]));
+    if (!icon) return;
+    const label = document.createElement("span");
+    label.className = "nav-label";
+    label.textContent = link.firstChild.textContent.trim();
+    link.title = label.textContent;
+    link.firstChild.replaceWith(createIcon(iconMarkup[icon]), label);
   });
 
+  const availability = document.createElement("a");
+  availability.href = "controls.html";
+  availability.dataset.adminRoute = "";
+  availability.className = "nav-availability";
+  menu.querySelector(".nav-footer").prepend(availability);
+  function refreshAvailability() {
+    try {
+      const closed = localStorage.getItem("orilla-dental-clinic-status") === "closed";
+      availability.classList.toggle("is-closed", closed);
+      availability.textContent = closed ? "Clinic closed" : "Clinic open";
+      availability.title = availability.textContent + " · Manage clinic availability";
+    } catch { availability.hidden = true; }
+  }
+  refreshAvailability();
+  window.addEventListener("storage", (event) => {
+    if (event.key === "orilla-dental-clinic-status" || event.key === null) refreshAvailability();
+  });
+  window.addEventListener("clinic:availability-changed", refreshAvailability);
+
   const compact = matchMedia("(max-width: 760px)");
+  const narrow = matchMedia("(max-width: 1080px)");
+  const railToggle = document.createElement("button");
+  railToggle.type = "button";
+  railToggle.className = "nav-rail-toggle";
+  railToggle.append(createIcon(iconMarkup.sidebar));
+  railToggle.setAttribute("aria-controls", "clinic-navigation");
+  brand.append(railToggle);
+  const groups = [...menu.querySelectorAll(".nav-group")];
+  const railKey = "orilla-dental-sidebar";
+  let railMode;
+  try { railMode = sessionStorage.getItem(railKey); } catch { /* Use the screen size. */ }
+  function sizeSidebar() {
+    const rail = !compact.matches && (railMode ? railMode === "icons" : narrow.matches);
+    if (rail !== sidebar.classList.contains("nav-rail")) {
+      sidebar.classList.toggle("nav-rail", rail);
+      for (const group of groups) {
+        if (rail) group.dataset.wasOpen = String(group.open);
+        group.open = rail || Boolean(group.querySelector(".active")) || group.dataset.wasOpen === "true";
+      }
+    }
+    railToggle.title = rail ? "Expand sidebar" : "Collapse sidebar";
+    railToggle.setAttribute("aria-label", railToggle.title);
+    railToggle.setAttribute("aria-expanded", String(!rail));
+  }
+  menu.querySelector(".logout-nav").title = "Log out";
+  railToggle.addEventListener("click", () => {
+    railMode = sidebar.classList.contains("nav-rail") ? "labels" : "icons";
+    try { sessionStorage.setItem(railKey, railMode); } catch { /* Session only. */ }
+    sizeSidebar();
+  });
+  sizeSidebar();
+  compact.addEventListener("change", sizeSidebar);
+  narrow.addEventListener("change", sizeSidebar);
   const toggleMenu = document.createElement("button");
   toggleMenu.className = "nav-toggle";
   toggleMenu.type = "button";
   toggleMenu.append(createIcon(iconMarkup.menu), "Menu");
   menu.id = "clinic-navigation";
   toggleMenu.setAttribute("aria-controls", menu.id);
-  sidebar.querySelector(".brand-block").append(toggleMenu);
+  brand.append(toggleMenu);
   sidebar.classList.add("has-menu");
   function setMenu(open, restoreFocus = false) {
     toggleMenu.setAttribute("aria-expanded", String(open));
@@ -160,7 +218,7 @@
     const group = event.target.closest(".nav-group");
     if (event.key === "Escape" && compact.matches) {
       setMenu(false, true);
-    } else if (group && ["ArrowLeft", "Escape"].includes(event.key)) {
+    } else if (group && !sidebar.classList.contains("nav-rail") && ["ArrowLeft", "Escape"].includes(event.key)) {
       group.open = false;
       group.querySelector("summary").focus();
     } else if (group && event.key === "ArrowRight") {
@@ -168,7 +226,8 @@
       group.querySelector("a")?.focus();
     } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
       if (menu.hidden) setMenu(true);
-      const items = [...menu.querySelectorAll("summary, .nav-group[open] a, .logout-nav")];
+      const items = [...menu.querySelectorAll("summary, .nav-group[open] a, .nav-availability, .logout-nav")]
+        .filter((item) => item.getClientRects().length);
       const index = items.indexOf(event.target);
       const last = items.length - 1;
       const target = event.key === "Home" ? 0 : event.key === "End" ? last

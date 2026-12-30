@@ -1,0 +1,473 @@
+/* Shared staff shell. Keep the booking palette in sync with the customer page. */
+:root {
+  --booking-accent: #1166ce;
+  --booking-selected: #eaf3ff;
+  --booking-text: #142f51;
+  --booking-muted: #526984;
+  --booking-border: #dae4f0;
+  --booking-muted-surface: #f5f8fd;
+  --staff-banner: linear-gradient(108deg, #e3f1ff 1%, #d6ecff 54%, #b8ddff);
+  --staff-shadow: 0 5px 20px rgba(39, 77, 126, .045);
+  --staff-amber: #995608;
+  --staff-warm: #fff4dc;
+  --staff-purple: #6e54be;
+  --staff-lilac: #f2eeff;
+}
+html[data-theme="dark"] {
+  --booking-surface: #16243a;
+  --booking-muted-surface: #0e1828;
+  --booking-text: #edf5ff;
+  --booking-muted: #b8c9e0;
+  --booking-border: #2c415c;
+  --booking-accent: #91c5ff;
+  --booking-selected: #203b60;
+  --staff-banner: linear-gradient(105deg, #182e50, #184474 64%, #266194);
+  --staff-amber: #ffcd80;
+  --staff-warm: #40311f;
+  --staff-purple: #d5bbff;
+  --staff-lilac: #362f55;
+}
+.dashboard {
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+html .dashboard .main-panel {
+  background: var(--booking-muted-surface);
+  color: var(--booking-text);
+}
+html .dashboard .sidebar {
+  background: var(--booking-surface);
+  border-color: var(--booking-border);
+}
+.sidebar.has-menu .brand-block {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 2px 9px;
+  border-color: var(--booking-border);
+  padding-inline: 3px;
+}
+.sidebar.has-menu .brand-mark { width: 36px; height: 36px; border: none; background: none; }
+.sidebar.has-menu .brand-name {
+  display: block;
+  color: var(--booking-text);
+  font-size: clamp(15px, .98rem, 19px);
+  font-weight: 740;
+  letter-spacing: -.04em;
+  text-transform: none;
+  white-space: normal;
+}
+.sidebar.has-menu .doctor-name { color: var(--booking-muted); margin: 0; font-size: clamp(12px, .76rem, 15px); }
+.nav-rail-toggle {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  place-items: center;
+  padding: 0;
+  width: 32px;
+  min-height: 38px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--booking-muted);
+  cursor: pointer;
+}
+.nav-rail-toggle:hover { color: var(--booking-accent); background: var(--booking-selected); }
+.sidebar .nav-menu { gap: 12px; }
+.sidebar .nav-group-title {
+  min-height: 30px;
+  font-size: .69rem;
+  letter-spacing: .085em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  font-weight: 700;
+}
+html .sidebar .nav-group > .nav-group-title {
+  color: var(--booking-muted);
+  background: transparent;
+}
+html .sidebar .nav-group-title:hover { color: var(--booking-accent); }
+.sidebar .nav-group-title .nav-icon { display: none; }
+.sidebar .nav-group-items { margin: 4px 0 0; padding: 0; gap: 3px; border: none; }
+html .sidebar .nav-menu .nav-item {
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  min-height: 42px;
+  color: var(--booking-muted);
+  font-size: .88rem;
+  font-weight: 550;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.sidebar .nav-menu .nav-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.sidebar .nav-menu .nav-icon, .sidebar .nav-menu .nav-icon svg { width: 19px; height: 19px; opacity: 1; }
+html .sidebar .nav-menu .nav-item:hover { color: var(--booking-accent); background: var(--booking-selected); }
+html .sidebar .nav-menu .nav-item.active {
+  color: var(--booking-surface);
+  background: var(--booking-accent);
+  box-shadow: 0 3px 7px #1166ce1a;
+  font-weight: 650;
+}
+.sidebar .nav-menu .active:focus-visible { outline-color: var(--booking-surface); outline-offset: -4px; }
+.sidebar .nav-menu .active .nav-count { background: var(--booking-surface); color: var(--booking-accent); }
+.sidebar .nav-count { background: var(--booking-selected); color: var(--booking-accent); }
+.sidebar .nav-menu .nav-footer { border-color: var(--booking-border); }
+html .sidebar .nav-menu .logout-nav:hover { color: var(--booking-full); background: var(--booking-full-bg); }
+.nav-availability {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 15px;
+  padding: 10px 17px;
+  color: var(--booking-open);
+  font-size: .84rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 10px;
+}
+.nav-availability::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #16ae77;
+  box-shadow: 0 0 0 4px var(--booking-open-bg);
+}
+.nav-availability.is-closed { color: var(--booking-full); }
+.nav-availability.is-closed::before { background: #e05266; box-shadow: 0 0 0 4px var(--booking-full-bg); }
+.nav-availability:hover { background: var(--booking-muted-surface); }
+@media (min-width: 761px) {
+  .dashboard .sidebar { width: clamp(248px, 14rem, 315px); flex-basis: clamp(248px, 14rem, 315px); }
+  .dashboard .sidebar.nav-rail { flex-basis: 76px; width: 76px; padding-inline: 10px; }
+  .sidebar.nav-rail .brand-block { display: flex; flex-direction: column; padding: 2px 0 4px; gap: 8px; }
+  .sidebar.nav-rail .nav-rail-toggle { transform: scaleX(-1); }
+  .sidebar.nav-rail :is(.brand-name, .doctor-name, .nav-group-title, .nav-availability) { display: none; }
+  .sidebar.nav-rail .nav-menu .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .sidebar.nav-rail .nav-menu { scrollbar-width: none; }
+  .sidebar.nav-rail .nav-menu .nav-item { justify-content: center; }
+  .sidebar.nav-rail .nav-count { position: absolute; right: 0; top: 0; min-width: 16px; padding: 1px 4px; font-size: .64rem; }
+  .sidebar.nav-rail .nav-group + .nav-group { border-top: 1px solid var(--booking-border); padding-top: 6px; }
+}
+@media (min-width: 761px) and (max-height: 835px) {
+  .sidebar.has-menu { padding-block: 9px; }
+  .sidebar.has-menu .brand-block { padding-block: 6px 12px; }
+  .sidebar .nav-menu { gap: 7px; padding-block: 8px 0; }
+  .sidebar .nav-group-items { gap: 2px; margin-top: 2px; }
+  html .sidebar .nav-menu .nav-item { min-height: 38px; padding-block: 7px; }
+  .sidebar .nav-availability { padding-block: 7px; }
+}
+@media (max-width: 760px) {
+  .nav-rail-toggle { display: none; }
+  .sidebar.has-menu .brand-block { padding: 4px 0; }
+  .sidebar.has-menu .nav-menu { max-height: calc(100dvh - 84px); padding: 12px; gap: 7px; }
+  html .sidebar .nav-menu .nav-item { min-height: 44px; width: 100%; }
+}
+
+/* Today's appointments */
+.day-schedule-main.clinic-workspace {
+  padding: clamp(16px, 1.9vw, 32px);
+  scrollbar-gutter: auto;
+  gap: 18px;
+  --day-gap: 18px;
+}
+.day-schedule-main .day-icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.day-schedule-main .day-banner {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: var(--staff-banner);
+  border-radius: 20px;
+  padding: clamp(18px, 2vw, 30px);
+  min-height: 118px;
+}
+.day-banner::before, .day-banner::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  border-radius: 50%;
+  background: #ffffff21;
+  border: 1px solid #ffffff52;
+  width: 75%;
+  height: 240%;
+  top: 22%;
+  left: 25%;
+  transform: rotate(-18deg);
+}
+.day-banner::after { left: 35%; top: 48%; background: #4899ed21; }
+.day-banner h1 { font-size: clamp(1.65rem, 2.5vw, 2.4rem); line-height: 1.2; letter-spacing: -.045em; font-weight: 735; }
+.day-banner h1 span { color: var(--booking-accent); }
+.day-art { position: absolute; z-index: -1; left: 50%; transform: translateX(-50%); width: 23%; height: 100%; object-fit: contain; }
+.day-date { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin-top: 8px; color: var(--booking-muted); font-size: .91rem; font-weight: 500; }
+.day-date .day-icon { width: 17px; height: 17px; }
+#toggle-calendar { display: none; }
+.day-banner .secondary-btn { --action-fill: var(--booking-surface); --action-edge: transparent; }
+.day-banner .primary-btn, .day-banner .secondary-btn { border-radius: 11px; min-height: 46px; }
+.day-banner .primary-btn { box-shadow: 0 4px 10px #0661cd20; }
+.day-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--day-gap);
+}
+.day-stats > *, .day-schedule-main .workspace-panel {
+  border: 1px solid var(--booking-border);
+  border-radius: 16px;
+  background: var(--booking-surface);
+  box-shadow: var(--staff-shadow);
+  min-width: 0;
+}
+.day-stats > * {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 3px 14px;
+  padding: clamp(13px, 1.3vw, 23px);
+  text-align: left;
+  text-decoration: none;
+  color: var(--booking-muted);
+  cursor: pointer;
+  font-size: .85rem;
+  line-height: 1.3;
+  font-weight: 550;
+}
+.day-stats > :hover { background: color-mix(in srgb, var(--booking-selected) 42%, var(--booking-surface)); border-color: var(--booking-accent); }
+.day-stats strong { color: var(--booking-text); font-size: 1.62rem; line-height: 1.08; grid-column: 2; font-variant-numeric: tabular-nums; }
+.day-stats .day-icon:first-child { grid-row: 1 / 3; width: 46px; height: 46px; color: var(--booking-accent); padding: 11px; background: var(--booking-selected); border-radius: 14px; }
+.day-stats [data-view="queue"] .day-icon { color: var(--staff-purple); background: var(--staff-lilac); }
+.day-stats [data-view="finished"] .day-icon { color: var(--booking-open); background: var(--booking-open-bg); }
+#day-requests-link .day-icon:first-child { color: var(--staff-amber); background: var(--staff-warm); }
+#day-requests-link .day-icon:last-child { grid-area: 1 / 3 / 3 / 4; color: var(--booking-accent); }
+.day-board { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) clamp(300px, 28.5%, 410px); gap: var(--day-gap); align-items: start; }
+.day-list, .day-tools { display: grid; gap: var(--day-gap); min-width: 0; }
+.day-table-panel { container: visits / inline-size; }
+.day-schedule-main .workspace-panel h2 { display: flex; gap: 8px; align-items: center; font-size: 1.1rem; font-weight: 680; letter-spacing: -.03em; margin: 0; }
+.daily-tools, .day-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.daily-tools { justify-content: space-between; padding: 18px 18px 12px; }
+.day-filters { min-width: 0; }
+.day-search { display: flex; position: relative; align-items: center; min-width: 0; }
+.day-search .day-icon { position: absolute; left: 11px; color: var(--booking-muted); pointer-events: none; width: 17px; height: 17px; }
+.day-search input, body .day-board #day-clinician, #appointment-date {
+  min-height: 40px;
+  min-width: 0;
+  width: 10.5rem;
+  background-color: var(--booking-surface);
+  border: 1px solid var(--booking-border);
+  border-radius: 10px;
+  color: var(--booking-text);
+  font-family: inherit;
+  font-size: .84rem;
+  font-weight: 480;
+  padding: 8px 10px;
+}
+.day-search input { padding-left: 34px; }
+.day-search input::placeholder { color: var(--booking-muted); opacity: 1; }
+body .day-board #day-clinician { padding-right: 34px; cursor: pointer; }
+.day-search input:focus-visible, #appointment-date:focus-visible { outline: 2px solid var(--booking-accent); }
+#schedule-tabs { gap: 6px; padding: 0 18px 14px; }
+#schedule-tabs button { font-size: .81rem; padding: 8px 10px; min-height: 38px; gap: 6px; }
+#schedule-tabs button[aria-pressed="true"] { --action-edge: transparent; }
+#schedule-tabs button span { line-height: 1.35; font-size: .73rem; }
+#arrival-feedback { margin: 0 16px 14px; padding: 10px 12px; width: auto; }
+#arrival-feedback .workspace-link { margin-left: 4px; }
+.day-table-panel .workspace-table-scroll { border-radius: 0 0 16px 16px; }
+.day-appointments-table { table-layout: fixed; }
+.day-appointments-table thead th { font-size: .76rem; font-weight: 630; }
+.day-appointments-table thead th:first-child { width: 30%; }
+.day-appointments-table thead th:last-child { width: 10rem; }
+.day-appointments-table :is(td, th) { padding: 14px 9px; }
+.day-appointments-table tr > :first-child { padding-left: 18px; }
+.day-appointments-table tr > :last-child { text-align: right; padding-right: 18px; }
+.day-appointments-table thead th { padding-block: 10px; }
+.day-appointments-table tbody tr:nth-child(even) { background: var(--booking-surface); }
+.day-appointments-table tbody tr:is(:hover, :focus-within) { background: color-mix(in srgb, var(--booking-selected) 44%, var(--booking-surface)); }
+.visit-person { display: flex; gap: 10px; align-items: center; }
+.day-appointments-table .table-patient a { font-size: .88rem; color: var(--booking-text); font-weight: 650; text-decoration: none; }
+.day-appointments-table .table-patient a:hover { text-decoration: underline; color: var(--booking-accent); }
+.visit-person div span, .visit-care span, .visit-status small { display: block; font-size: .77rem; color: var(--booking-muted); font-weight: 460; margin-top: 3px; }
+.visit-care strong, .visit-status strong { display: block; font-size: .84rem; font-weight: 570; }
+.visit-status .workspace-chip { margin-top: 4px; border: none; font-size: .71rem; padding: 4px 9px; font-weight: 600; }
+.visit-status .is-here { color: var(--staff-purple); background: var(--staff-lilac); }
+.visit-status .is-waiting { color: var(--staff-amber); background: var(--staff-warm); }
+.visit-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--booking-accent);
+  background: var(--booking-selected);
+  font-weight: 660;
+  font-size: .77rem;
+}
+.day-appointments-table tr:nth-child(3n + 2) .visit-avatar { color: var(--staff-purple); background: var(--staff-lilac); }
+.day-appointments-table tr:nth-child(3n) .visit-avatar { color: var(--booking-open); background: var(--booking-open-bg); }
+.day-appointments-table .workspace-actions .table-button { margin: 2px 0 2px 6px; min-height: 39px; padding: 7px 10px; font-size: .79rem; }
+.day-appointments-table .workspace-actions button:first-child { padding: 8px; margin-left: 0; width: 38px; color: var(--booking-muted); }
+.day-appointments-table .workspace-actions .day-icon { width: 16px; height: 16px; }
+.day-appointments-table .is-primary { --action-edge: transparent; }
+.day-appointments-table tr .workspace-empty { text-align: center; padding-block: 34px; }
+.day-appointments-table .workspace-empty button { display: flex; margin: 12px auto 0; }
+
+#calendar-panel, .day-schedule-main .day-capacity, .day-list .calendar-next-up { padding: 17px 18px; }
+#staff-calendar { gap: 8px; }
+#staff-calendar .booking-calendar-navigation { grid-template-columns: minmax(0,1fr) auto auto; }
+#staff-calendar .booking-calendar-month { grid-area: 1 / 1; text-align: left; font-size: 1.05rem; letter-spacing: -.025em; font-weight: 670; }
+#staff-calendar .booking-calendar-navigation button { min-height: 34px; width: 34px; height: 34px; font: 1.4rem/1 Arial, sans-serif; }
+#staff-calendar :is(.booking-calendar-weekdays, .booking-calendar-days) { gap: 3px; }
+#staff-calendar .booking-calendar-weekdays { font-size: .7rem; font-weight: 590; }
+#staff-calendar .booking-calendar-day { min-height: 34px; border-color: transparent; border-radius: 9px; padding: 0; font-size: .84rem; font-weight: 550; font-variant-numeric: tabular-nums; }
+#staff-calendar .booking-calendar-day[aria-current="date"]:not(.is-full, [aria-pressed="true"]) { color: var(--booking-accent); background: var(--booking-selected); text-decoration: none; }
+#staff-calendar .booking-calendar-day[aria-pressed="true"] { text-decoration: none; font-weight: 700; }
+#staff-calendar .booking-calendar-day::after { bottom: 2px; }
+#staff-calendar .booking-calendar-legend { justify-content: center; gap: 6px 15px; font-size: .73rem; }
+.day-tools .schedule-date-controls { border-top: 1px solid var(--booking-border); padding-top: 12px; margin-top: 13px; }
+#appointment-date { flex: 1 1 8rem; width: auto; }
+#schedule-today { min-height: 40px; padding: 7px 13px; color: var(--booking-accent); }
+.day-capacity .dentist-load-list { margin-top: 12px; font-size: .85rem; color: var(--booking-muted); }
+.day-tools .day-capacity h2 { font-size: 1.01rem; }
+#schedule-availability { font-size: .73rem; font-weight: 610; margin: 0; padding: 5px 8px; border-radius: 8px; }
+.capacity-filter, .unassigned-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 0;
+  min-height: 40px;
+  justify-content: space-between;
+  font-size: .82rem;
+  color: var(--booking-text);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.capacity-filter strong { font-weight: 570; }
+.capacity-filter:hover strong, .unassigned-filter:hover { text-decoration: underline; }
+.day-tools .dentist-load-list progress { appearance: none; border: none; border-radius: 5px; overflow: hidden; background: var(--booking-selected); }
+.capacity-filter progress::-webkit-progress-bar { background: var(--booking-selected); }
+.capacity-filter progress::-webkit-progress-value { background: var(--booking-accent); border-radius: 4px; }
+.unassigned-filter { background: var(--booking-selected); color: var(--booking-accent); padding: 9px 12px; border-radius: 10px; font-weight: 590; }
+.unassigned-filter::after { content: "→"; }
+.day-list .calendar-next-up { gap: 13px; }
+.day-list .calendar-next-up .workspace-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; }
+.day-list .calendar-next-up .workspace-link:hover { text-decoration: underline; }
+.calendar-next-up h2 .day-icon { color: var(--booking-accent); }
+.calendar-next-up .workspace-link .day-icon { width: 16px; }
+.day-list .calendar-next-list { gap: 10px; }
+.day-list .calendar-next-list li { padding: 13px; gap: 9px; border-radius: 10px; }
+.day-list .calendar-next-list .workspace-muted { background: transparent; padding: 0; display: block; }
+
+@container (max-width: 64rem) {
+  .day-art { display: none; }
+  .day-board { grid-template-columns: minmax(0,1fr) minmax(272px, 30%); }
+  .day-stats > * { gap: 3px 9px; padding: 12px; }
+  .day-stats .day-icon:first-child { width: 38px; height: 38px; padding: 9px; }
+  #day-requests-link .day-icon:last-child { display: none; }
+  #calendar-panel, .day-schedule-main .day-capacity { padding: 13px; }
+}
+@container (max-width: 54rem) {
+  .day-board { grid-template-columns: minmax(0, 1fr); }
+  .day-tools { display: contents; }
+  #toggle-calendar {
+    display: inline-block;
+    height: auto;
+    min-height: 32px;
+    color: var(--booking-accent);
+    cursor: pointer;
+    padding: 0;
+    font-weight: 620;
+    font-size: .81rem;
+    background: transparent;
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  #calendar-panel { order: -1; }
+  .day-schedule-main:has(#toggle-calendar[aria-expanded="false"]) #calendar-panel { display: none; }
+  #staff-calendar { max-width: 30rem; margin-inline: auto; }
+  #staff-calendar .booking-calendar-day { min-height: 40px; }
+  .day-tools .schedule-date-controls { justify-content: center; }
+  #appointment-date { max-width: 18rem; }
+  .day-stats { gap: 10px; }
+  .day-stats > * { font-size: .81rem; }
+}
+@container (max-width: 42rem) {
+  .day-schedule-main .day-banner { gap: 14px; padding: 16px; border-radius: 16px; }
+  .day-banner h1 { font-size: 1.55rem; }
+  .day-date { margin-top: 3px; font-size: .81rem; }
+  .day-banner .workspace-header-actions { display: flex; width: 100%; gap: 8px; }
+  .day-banner .workspace-header-actions :is(.primary-btn, .secondary-btn) { flex: 1 1 auto; font-size: .81rem; padding-inline: 9px; gap: 5px; min-height: 43px; }
+  .day-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .day-stats > * { grid-template-columns: auto 1fr; border-radius: 13px; }
+  .day-stats strong { font-size: 1.27rem; }
+}
+@container visits (max-width: 37rem) {
+  .daily-tools { padding: 14px 14px 10px; }
+  .day-filters { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day-search input, body .day-board #day-clinician { width: 100%; }
+  #schedule-tabs { gap: 3px; padding: 0 12px 12px; }
+  #schedule-tabs button { flex: 1 1 auto; padding: 6px; min-height: 40px; }
+  .day-appointments-table, .day-appointments-table tbody { display: block; }
+  .day-appointments-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .day-appointments-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 10px 8px;
+    border-top: 1px solid var(--booking-border);
+    padding: 14px;
+  }
+  .day-appointments-table tbody tr > :is(td, th) { padding: 0; border: 0; min-width: 0; }
+  .day-appointments-table .visit-care { grid-area: 2 / 1; }
+  .day-appointments-table .visit-status { grid-area: 1 / 2; text-align: right; max-width: 9rem; }
+  .day-appointments-table .workspace-actions { grid-area: 2 / 2; }
+  .day-appointments-table .workspace-empty { grid-column: 1 / -1; }
+  .day-appointments-table .workspace-actions .table-button { min-height: 42px; }
+}
+@container visits (max-width: 29rem) {
+  #schedule-tabs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #schedule-tabs button { justify-content: space-between; padding-inline: 12px; }
+}
+@container visits (max-width: 21rem) {
+  .day-appointments-table .visit-avatar { display: none; }
+  .day-appointments-table tbody tr { padding: 12px; grid-template-columns: minmax(0,1fr) minmax(0, .95fr); }
+  .day-appointments-table .visit-status { grid-area: 2 / 2; }
+  .day-appointments-table .visit-person { grid-column: 1 / -1; }
+  .day-appointments-table .table-patient { grid-column: 1 / -1; }
+  .day-appointments-table .workspace-actions { grid-area: 3 / 1 / 4 / -1; }
+  .day-appointments-table .workspace-actions .is-primary { width: calc(100% - 48px); }
+  .day-filters { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 760px) {
+  .day-schedule-main.clinic-workspace { padding: 14px; gap: 12px; --day-gap: 12px; }
+}
+@media (min-width: 1081px) and (max-height: 815px) {
+  .day-schedule-main.clinic-workspace { padding-block: 17px; gap: 14px; --day-gap: 14px; }
+  .day-schedule-main .day-banner { min-height: 100px; padding-block: 15px; }
+  .day-stats > * { padding-block: 13px; }
+  #calendar-panel, .day-schedule-main .day-capacity { padding-block: 13px; }
+  .day-tools .schedule-date-controls { margin-top: 10px; padding-top: 10px; }
+  .day-capacity .dentist-load-list { margin-top: 7px; }
+}
+@container (max-width: 21.8rem) {
+  .day-banner .workspace-header-actions .day-icon { display: none; }
+  .day-stats > * { grid-template-columns: minmax(0,1fr); }
+  .day-stats strong { grid-column: 1; }
+  .day-stats .day-icon { display: none; }
+}

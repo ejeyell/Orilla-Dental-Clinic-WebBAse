@@ -59,75 +59,96 @@
         </aside>
 
         <main class="main-panel clinic-workspace day-schedule-main">
-          <header class="workspace-header">
-            <div><h1 id="schedule-page-title">Today's appointments</h1><p id="schedule-date-title"></p></div>
+          <header class="workspace-header day-banner">
+            <div>
+              <h1 id="schedule-page-title">Today's <span>appointments</span></h1>
+              <div class="day-date">
+                <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m4 0h3M7 17h2"/></svg><span id="schedule-date-title"></span>
+                <button id="toggle-calendar" type="button" aria-expanded="false" aria-controls="calendar-panel">Change date</button>
+              </div>
+            </div>
+            <img class="day-art" src="../customer-page/smile.svg" alt="" />
             <div class="workspace-header-actions">
-              <a class="secondary-btn" href="controls.html" data-admin-route>Waiting room</a>
+              <a class="secondary-btn" href="controls.html" data-admin-route><svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-2-10 5 3.5-5 3.5z"/></svg> Waiting room</a>
               <button class="primary-btn dialog-trigger" id="add-appointment" type="button">Add appointment</button>
             </div>
           </header>
+          <section class="day-stats" aria-label="Day overview">
+            <button type="button" data-view="all">
+              <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m4 0h3M7 17h2"/></svg><span>Booked</span><strong id="day-booked">0</strong>
+            </button>
+            <button type="button" data-view="queue">
+              <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-16a4 4 0 0 1 0 8m2.5 2.5Q22 16 22 20"/></svg><span>In queue</span><strong id="day-queue">0</strong>
+            </button>
+            <button type="button" data-view="finished">
+              <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>Finished</span><strong id="day-finished">0</strong>
+            </button>
+            <a id="day-requests-link" href="requests.html" data-admin-route>
+              <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg><span>Pending online</span><strong id="day-pending">0</strong><svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </a>
+          </section>
 
-          <details class="staff-booking-calendar workspace-panel" open>
-            <summary>Appointment calendar</summary>
-            <div class="calendar-workspace">
-              <div class="calendar-controls">
-                <div class="booking-calendar" id="staff-calendar"></div>
-                <div class="schedule-date-controls">
-                  <label class="workspace-field">Jump to date <input id="appointment-date" type="date" /></label>
-                  <button type="button" class="table-button" id="schedule-today">Today</button>
+          <div class="day-board">
+            <div class="day-list">
+              <section class="workspace-panel day-table-panel" aria-labelledby="appointments-heading">
+                <div class="daily-tools">
+                  <h2 id="appointments-heading">Daily schedule</h2>
+                  <div class="day-filters">
+                    <label class="day-search">
+                      <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+                      <input id="day-appointment-search" type="search" aria-label="Find an appointment" placeholder="Search visits" />
+                    </label>
+                    <select class="booking-select" id="day-clinician" aria-label="Filter by dentist">
+                      <option value="*">All dentists</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <section class="calendar-overview" aria-labelledby="calendar-overview-title">
-                <div class="workspace-heading-row">
-                  <h2 id="calendar-overview-title">Day overview</h2>
-                  <p class="booking-availability" id="schedule-availability" role="status"></p>
+                <div class="workspace-tabs" id="schedule-tabs" role="group" aria-label="Filter the day's appointments">
+                  <button type="button" data-filter="all" aria-pressed="true">All <span id="all-count">0</span></button>
+                  <button type="button" data-filter="queue" aria-pressed="false">In queue <span id="queue-count">0</span></button>
+                  <button type="button" data-filter="not-here" aria-pressed="false">Not here <span id="not-here-count">0</span></button>
+                  <button type="button" data-filter="finished" aria-pressed="false">Finished <span id="finished-count">0</span></button>
                 </div>
-                <div class="workspace-metrics day-metrics">
-                  <div><span>Booked</span><strong id="day-booked">0</strong></div>
-                  <div><span>Finished</span><strong id="day-finished">0</strong></div>
-                  <div><span>Pending online</span><strong id="day-pending">0</strong></div>
-                </div>
-                <div class="workspace-heading-row day-load-header">
-                  <h3>Dentist bookings</h3>
-                  <a class="workspace-link" id="day-requests-link" href="requests.html" data-admin-route>Review requests</a>
-                </div>
-                <ul class="dentist-load-list" id="dentist-load-list"></ul>
-                <div class="calendar-next-up">
-                  <h3>Next three per clinician</h3>
-                  <ol id="day-next-list" class="calendar-next-list"></ol>
+                <p class="booking-feedback" id="arrival-feedback" role="status" hidden></p>
+                <div class="workspace-table-scroll">
+                  <table class="workspace-table day-appointments-table" aria-label="Appointments">
+                    <thead>
+                      <tr>
+                        <th scope="col">Patient</th>
+                        <th scope="col">Visit &amp; dentist</th>
+                        <th scope="col">Time &amp; status</th>
+                        <th scope="col">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody></tbody>
+                  </table>
                 </div>
               </section>
+              <section class="workspace-panel calendar-next-up" aria-labelledby="day-next-title">
+                <div class="workspace-heading-row">
+                  <h2 id="day-next-title"><svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Next in line</h2>
+                  <a class="workspace-link" href="controls.html" data-admin-route>Manage queue <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+                </div>
+                <ol id="day-next-list" class="calendar-next-list"></ol>
+              </section>
             </div>
-          </details>
-
-          <section class="workspace-panel day-table-panel" aria-label="Appointments for the selected day">
-            <div class="workspace-toolbar schedule-toolbar">
-              <div class="workspace-tabs" id="schedule-tabs" role="group" aria-label="Filter the day's appointments">
-                <button type="button" data-filter="all" aria-pressed="true">In queue <span id="queue-count">0</span></button>
-                <button type="button" data-filter="not-here" aria-pressed="false">Not here <span id="not-here-count">0</span></button>
-                <button type="button" data-filter="finished" aria-pressed="false">Finished <span id="finished-count">0</span></button>
-              </div>
-              <label>Find an appointment <input id="day-appointment-search" type="search" placeholder="Patient, service, or dentist" /></label>
-            </div>
-
-            <p class="booking-feedback" id="arrival-feedback" role="status" hidden></p>
-            <div class="workspace-table-scroll">
-              <table class="workspace-table stacked-table day-appointments-table" aria-label="Appointments">
-                <thead>
-                  <tr>
-                    <th scope="col">Clinician queue</th>
-                    <th scope="col">Patient</th>
-                    <th scope="col">Visit reason</th>
-                    <th scope="col">Schedule / dentist</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                </tbody>
-              </table>
-            </div>
-          </section>
+            <aside class="day-tools" aria-label="Calendar and dentist capacity">
+              <section id="calendar-panel" class="workspace-panel" aria-label="Appointment calendar">
+                <div class="booking-calendar" id="staff-calendar"></div>
+                <div class="schedule-date-controls">
+                  <input id="appointment-date" type="date" aria-label="Jump to date" />
+                  <button type="button" class="table-button" id="schedule-today">Today</button>
+                </div>
+              </section>
+              <section class="workspace-panel day-capacity" aria-labelledby="capacity-title">
+                <div class="workspace-heading-row">
+                  <h2 id="capacity-title">Dentist capacity</h2>
+                  <p class="booking-availability" id="schedule-availability" role="status"></p>
+                </div>
+                <ul class="dentist-load-list" id="dentist-load-list"></ul>
+              </section>
+            </aside>
+          </div>
         </main>
       </div>
     </div>
@@ -176,6 +197,8 @@
     <script>
       const appointmentList = document.querySelector(".day-appointments-table tbody");
       const appointmentSearch = document.querySelector("#day-appointment-search");
+      const dayClinician = document.querySelector("#day-clinician");
+      const calendarToggle = document.querySelector("#toggle-calendar");
       const scheduleTabs = document.querySelector("#schedule-tabs");
       const appointmentDate = document.querySelector("#appointment-date");
       const appointmentDialog = document.querySelector("#appointment-dialog");
@@ -200,7 +223,7 @@
       let appointments = loadAppointments();
       let settings = booking.readSettings();
       let editingId = null;
-      let activeFilter = pageParams.get("filter") === "not-here" ? "not-here" : "";
+      let activeFilter = pageParams.get("filter") === "not-here" ? "not-here" : "all";
       let calendar;
 
       function normalizeAppointments(items) {
@@ -245,36 +268,41 @@
         const dayAppointments = appointments.filter((appointment) => appointment.date === selectedDate);
         const selectedAppointments = dayAppointments.filter((appointment) => !appointment.requested || appointment.requestStatus === "confirmed");
         const activeAppointments = selectedAppointments.filter((appointment) => !appointment.done);
-        const notHere = activeAppointments.filter((appointment) => appointment.notHere);
+        const notHere = activeAppointments.filter((appointment) => appointment.notHere)
+          .sort((a, b) => (a.time || "24:00").localeCompare(b.time || "24:00"));
         const queue = booking.dayQueue(selectedAppointments, selectedDate);
         const inQueue = queue.active;
-        activeFilter ||= !inQueue.length && notHere.length ? "not-here" : "all";
         const finished = selectedAppointments.filter((appointment) => appointment.done);
         const pending = dayAppointments.filter((appointment) => appointment.requested && (appointment.requestStatus || "pending") === "pending");
         const search = appointmentSearch.value.trim().toLocaleLowerCase();
-        const byFilter = { all: inQueue, "not-here": notHere, finished };
-        const visibleAppointments = byFilter[activeFilter].filter((appointment) => [appointment.name, appointment.contact,
-          appointment.reason, booking.dentistName(settings, appointment.dentistId)].join(" ").toLocaleLowerCase().includes(search));
-        document.querySelector("#schedule-page-title").textContent = selectedDate === currentLocalDate ? "Today's appointments" : "Appointments by date";
+        const previous = dayClinician.value;
+        const options = settings.dentists.filter((d) => d.active || selectedAppointments.some((a) => a.dentistId === d.id));
+        dayClinician.replaceChildren(new Option("All dentists", "*"), ...options.map((d) => new Option(d.name, d.id)));
+        if (selectedAppointments.some((a) => !a.dentistId)) dayClinician.add(new Option("Unassigned", "-"));
+        if ([...dayClinician.options].some((option) => option.value === previous)) dayClinician.value = previous;
+        const byFilter = { all: [...inQueue, ...notHere, ...finished], queue: inQueue, "not-here": notHere, finished };
+        const matches = (appointment) => (dayClinician.value === "*" || (appointment.dentistId || "-") === dayClinician.value)
+          && [appointment.name, appointment.contact,
+          appointment.reason, booking.dentistName(settings, appointment.dentistId)].join(" ").toLocaleLowerCase().includes(search);
+        for (const [key, rows] of Object.entries(byFilter)) {
+          byFilter[key] = rows.filter(matches);
+          document.getElementById(key + "-count").textContent = String(byFilter[key].length);
+        }
+        const visibleAppointments = byFilter[activeFilter];
+        document.querySelector("#schedule-page-title").firstChild.textContent = selectedDate === currentLocalDate ? "Today's " : "Daily ";
         document.querySelector("#schedule-date-title").textContent = booking.formatDate(selectedDate, { dateStyle: "full" });
         document.querySelector("#day-booked").textContent = String(slot.booked);
+        document.querySelector("#day-queue").textContent = String(inQueue.length);
         document.querySelector("#day-finished").textContent = String(finished.length);
         document.querySelector("#day-pending").textContent = String(pending.length);
         document.querySelector("#day-requests-link").href = `requests.html?date=${encodeURIComponent(selectedDate)}`;
         renderDentistLoad(selectedAppointments);
         renderNextUp(queue.lines);
+        document.querySelector(".calendar-next-up").hidden = selectedDate !== currentLocalDate;
 
         visibleAppointments.forEach((appointment) => {
           const row = document.createElement("tr");
           row.dataset.id = appointment.id;
-
-          const priorityCell = document.createElement("td");
-          priorityCell.dataset.label = "Clinician queue";
-          const priority = document.createElement("span");
-          priority.className = "workspace-chip queue-number";
-          priority.textContent = activeFilter !== "all" ? "—" : queue.calling.includes(appointment)
-            ? "Calling" : queue.positions.get(appointment.id) || "Called";
-          priorityCell.append(priority);
 
           const nameCell = document.createElement("th");
           nameCell.scope = "row";
@@ -285,31 +313,48 @@
           recordLink.textContent = appointment.name;
           const contact = document.createElement("span");
           contact.textContent = appointment.contact;
-          nameCell.append(recordLink, contact);
+          const avatar = document.createElement("span");
+          const parts = appointment.name.trim().split(/\s+/);
+          avatar.className = "visit-avatar";
+          avatar.setAttribute("aria-hidden", "true");
+          avatar.textContent = (parts[0].slice(0, 1) + (parts.length > 1 ? parts.at(-1).slice(0, 1) : "")).toUpperCase();
+          const identity = document.createElement("div");
+          const person = document.createElement("div");
+          identity.append(recordLink, contact);
+          person.className = "visit-person";
+          person.append(avatar, identity);
+          nameCell.append(person);
           const reasonCell = document.createElement("td");
-          reasonCell.dataset.label = "Reason";
-          reasonCell.textContent = appointment.reason;
-          const scheduleCell = document.createElement("td");
-          scheduleCell.dataset.label = "Schedule / dentist";
-          const time = document.createElement("strong");
-          time.textContent = booking.scheduleLabel(appointment) || "Time not set";
+          reasonCell.className = "visit-care";
+          const service = document.createElement("strong");
+          service.textContent = appointment.reason;
           const dentist = document.createElement("span");
           dentist.textContent = booking.dentistName(settings, appointment.dentistId);
-          scheduleCell.className = "appointment-schedule-cell";
-          scheduleCell.append(time, dentist);
+          reasonCell.append(service, dentist);
           const statusCell = document.createElement("td");
-          statusCell.dataset.label = "Status";
+          statusCell.className = "visit-status";
+          const time = document.createElement("strong");
+          time.textContent = booking.scheduleLabel(appointment) || "Time not set";
           const status = document.createElement("span");
-          status.className = `workspace-chip${appointment.done ? " is-success" : appointment.notHere ? " is-alert" : ""}`;
-          const arrival = booking.arrivalLabel(appointment);
-          status.textContent = appointment.done ? ["Finished", booking.arrivalTime(appointment)].filter(Boolean).join(" · Arrived ")
-            : arrival || (appointment.notHere ? "Not here" : "In queue");
-          statusCell.append(status);
+          status.className = "workspace-chip " + (appointment.done ? "is-success" : appointment.notHere ? "is-waiting" : "is-here");
+          status.textContent = appointment.done ? "Finished" : appointment.notHere
+            ? (selectedDate > currentLocalDate ? "Scheduled" : "Not here")
+            : queue.calling.includes(appointment) ? "Calling" : queue.positions.has(appointment.id)
+              ? "Queue #" + queue.positions.get(appointment.id) : "Called";
+          statusCell.append(time, status);
+          const arrival = booking.arrivalTime(appointment);
+          if (arrival) {
+            const checkedIn = document.createElement("small");
+            checkedIn.textContent = "Arrived " + arrival;
+            statusCell.append(checkedIn);
+          }
 
           const actionCell = document.createElement("td");
           actionCell.className = "workspace-actions";
           const editButton = createButton("Edit", "table-button dialog-trigger", `Edit ${appointment.name}`);
           editButton.dataset.action = "edit";
+          editButton.title = editButton.getAttribute("aria-label");
+          editButton.innerHTML = '<svg class="day-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5 19 10M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"/></svg>';
           actionCell.append(editButton);
           if (!appointment.done && appointment.notHere) {
             if (appointment.date === booking.dateKey()) {
@@ -326,26 +371,29 @@
             statusButton.dataset.action = appointment.done ? "restore" : "done";
             actionCell.append(statusButton);
           }
-          row.append(priorityCell, nameCell, reasonCell, scheduleCell, statusCell, actionCell);
+          row.append(nameCell, reasonCell, statusCell, actionCell);
           appointmentList.append(row);
         });
         if (visibleAppointments.length === 0) {
           const emptyRow = document.createElement("tr");
           const emptyCell = document.createElement("td");
-          emptyCell.colSpan = 6;
+          emptyCell.colSpan = 4;
           emptyCell.className = "workspace-empty";
-          emptyCell.textContent = search ? "No appointments match this search." : activeFilter === "not-here"
-            ? "No patients are marked not here."
+          emptyCell.textContent = search || dayClinician.value !== "*" ? "No appointments match these filters."
+            : activeFilter === "all" ? "No appointments booked for this day." : activeFilter === "not-here"
+            ? "No patients awaiting check-in."
             : activeFilter === "finished"
               ? "No finished appointments for this date."
               : "No patients in the queue for this date.";
+          const filtered = search || dayClinician.value !== "*" || activeFilter !== "all";
+          const action = createButton(filtered ? "Show all visits" : "Add appointment", "table-button",
+            filtered ? "Clear filters and show all visits" : "Add an appointment on this date");
+          action.addEventListener("click", () => filtered ? showDayView("all") : openAppointmentForm());
+          emptyCell.append(action);
           emptyRow.append(emptyCell);
           appointmentList.append(emptyRow);
         }
 
-        document.querySelector("#queue-count").textContent = String(inQueue.length);
-        document.querySelector("#not-here-count").textContent = String(notHere.length);
-        document.querySelector("#finished-count").textContent = String(finished.length);
         scheduleTabs.querySelectorAll("[data-filter]").forEach((tab) => tab.setAttribute("aria-pressed", String(tab.dataset.filter === activeFilter)));
       }
 
@@ -364,16 +412,21 @@
           meter.max = settings.dailyLimit;
           meter.value = Math.min(count, settings.dailyLimit);
           meter.setAttribute("aria-label", `Daily bookings for ${dentist.name}`);
-          item.append(name, load, meter);
+          const filter = createButton("", "capacity-filter", "Show visits for " + dentist.name);
+          filter.append(name, load, meter);
+          filter.addEventListener("click", () => showDayView("all", dentist.id));
+          item.append(filter);
           list.append(item);
         }
         const unassigned = bookings.filter((item) => !item.dentistId).length;
         if (unassigned) {
           const item = document.createElement("li");
-          item.textContent = `${unassigned} ${unassigned === 1 ? "appointment" : "appointments"} awaiting dentist assignment`;
-          item.className = "workspace-muted";
+          const filter = createButton(`${unassigned} awaiting assignment`, "unassigned-filter", "Show visits awaiting a dentist");
+          filter.addEventListener("click", () => showDayView("all", "-"));
+          item.append(filter);
           list.append(item);
         }
+        if (!list.childElementCount) list.textContent = "No active dentists.";
       }
 
       function renderNextUp(lines) {
@@ -498,7 +551,27 @@
         button.classList.toggle("is-not-here", notHere);
         button.classList.toggle("is-here", !notHere);
       });
+      function showDayView(filter, dentistId = "*") {
+        activeFilter = filter;
+        appointmentSearch.value = "";
+        dayClinician.value = dentistId;
+        document.querySelector("#arrival-feedback").hidden = true;
+        renderAppointments();
+        const tab = scheduleTabs.querySelector('[aria-pressed="true"]');
+        tab.focus({ preventScroll: true });
+        tab.scrollIntoView({ block: "nearest" });
+      }
+      document.querySelectorAll(".day-stats [data-view]").forEach((card) => {
+        card.addEventListener("click", () => showDayView(card.dataset.view));
+      });
       appointmentSearch.addEventListener("input", renderAppointments);
+      dayClinician.addEventListener("change", renderAppointments);
+      calendarToggle.addEventListener("click", () => {
+        const open = calendarToggle.getAttribute("aria-expanded") !== "true";
+        calendarToggle.setAttribute("aria-expanded", String(open));
+        calendarToggle.textContent = open ? "Hide calendar" : "Change date";
+        if (open) document.querySelector('#staff-calendar button[data-date][tabindex="0"]')?.focus({ preventScroll: true });
+      });
       document.querySelector("#schedule-today").addEventListener("click", () => selectDate(currentLocalDate, true));
       scheduleTabs.addEventListener("click", (event) => {
         const card = event.target.closest("[data-filter]");
@@ -607,8 +680,7 @@
         });
         appointmentDialog.close();
         if (current.notHere && current.date === selectedDate && !current.done) {
-          activeFilter = "not-here";
-          renderAppointments();
+          showDayView("not-here");
         }
       });
 
@@ -660,17 +732,42 @@
           appointmentId: appointment.id,
           appointmentDate: appointment.date,
         });
-        if (checkIn && appointmentList.isConnected) {
+        if (done) {
           const feedback = document.querySelector("#arrival-feedback");
+          try {
+            await window.clinicPatients.syncCompletedProfiles();
+            if (!appointmentList.isConnected) return;
+            const chart = document.createElement("a");
+            chart.className = "workspace-link";
+            chart.href = `patients.html?appointment=${encodeURIComponent(savedVisit.id)}`;
+            chart.dataset.adminRoute = "";
+            chart.textContent = "View patient record";
+            feedback.replaceChildren(`${savedVisit.name} · Visit finished. `, chart);
+            feedback.classList.remove("is-error");
+          } catch {
+            if (!appointmentList.isConnected) return;
+            feedback.textContent = "Visit finished. The patient profile could not be saved. Reload to retry.";
+            feedback.classList.add("is-error");
+          }
+          feedback.hidden = false;
+        } else if (checkIn && appointmentList.isConnected) {
+          const feedback = document.querySelector("#arrival-feedback");
+          feedback.classList.remove("is-error");
           const position = booking.dayQueue(appointments).positions.get(appointment.id);
           feedback.textContent = `${appointment.name} arrived at ${booking.arrivalTime(savedVisit)} · ${dentist} · Queue #${position}`;
           feedback.hidden = false;
+        } else if (appointmentList.isConnected) {
+          document.querySelector("#arrival-feedback").hidden = true;
         }
       });
 
       function selectDate(date, followSelection = false) {
         document.querySelector("#arrival-feedback").hidden = true;
-        activeFilter = "";
+        activeFilter = "all";
+        if (calendarToggle.getAttribute("aria-expanded") === "true") {
+          calendarToggle.click();
+          calendarToggle.focus({ preventScroll: true });
+        }
         selectedDate = booking.formatDate(date) ? date : currentLocalDate;
         appointmentDate.value = selectedDate;
         if (followSelection) calendar?.(selectedDate, true);
