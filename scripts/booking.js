@@ -235,7 +235,7 @@
     });
   }
 
-  function mountCalendar(container, { selectedDate, minDate = "", getDay, onSelect }) {
+  function mountCalendar(container, { selectedDate, minDate = "", getDay, onSelect, customerView = false }) {
     const monthFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
     const dayFormat = { dateStyle: "full" };
     let currentMonth = monthOf(selectedDate || dateKey());
@@ -250,7 +250,7 @@
       </div>
       <div class="booking-calendar-days" role="group" aria-label="Days of the month"></div>
       <div class="booking-calendar-legend">
-        <span><i class="booking-dot" aria-hidden="true"></i> Has bookings</span>
+        <span><i class="booking-dot" aria-hidden="true"></i> ${customerView ? "Today" : "Has bookings"}</span>
         <span><i class="booking-dot is-full" aria-hidden="true"></i> Fully booked</span>
       </div>`;
 
@@ -265,8 +265,9 @@
 
     function render(date, followSelection = false) {
       const today = dateKey();
+      if (customerView) minDate = today;
       selectedDate = date;
-      if (followSelection && date) currentMonth = monthOf(date);
+      if (followSelection && (date || customerView)) currentMonth = monthOf(date || today);
       const focusedDate = days.contains(document.activeElement) && document.activeElement.dataset.date;
       const endOfMonth = new Date(currentMonth);
       endOfMonth.setMonth(endOfMonth.getMonth() + 1, 0);
@@ -289,17 +290,42 @@
         button.className = "booking-calendar-day";
         button.dataset.date = key;
         button.textContent = String(day);
-        button.disabled = disabled;
-        button.classList.toggle("has-bookings", booked > 0);
+        button.disabled = disabled || (customerView && full);
+        if (customerView) button.tabIndex = -1;
+        button.classList.toggle("has-bookings", !customerView && booked > 0);
         button.classList.toggle("is-full", full);
         button.setAttribute("aria-pressed", String(key === selectedDate));
         if (key === today) button.setAttribute("aria-current", "date");
-        const status = full ? ", fully booked" : booked ? ", has bookings" : "";
+        const status = full ? ", fully booked" : customerView && !disabled
+          ? `, ${remaining} ${remaining === 1 ? "opening" : "openings"}` : booked ? ", has bookings" : "";
         button.setAttribute("aria-label", `${formatDate(key, dayFormat)}${status}`);
         if (day === 1) button.style.gridColumnStart = String(currentMonth.getDay() + 1);
         days.append(button);
-        if (key === focusedDate) button.focus({ preventScroll: true });
+        if (!customerView && key === focusedDate) button.focus({ preventScroll: true });
       }
+      if (customerView) {
+        const tabStop = Array.from(days.children).find((day) => !day.disabled && day.dataset.date === focusedDate)
+          || days.querySelector('[aria-pressed="true"]:enabled') || days.querySelector("button:enabled");
+        if (tabStop) tabStop.tabIndex = 0;
+        if (focusedDate) (tabStop || next).focus({ preventScroll: true });
+      }
+    }
+
+    // Give the booking form one calendar tab stop, even in a month with 31 openings.
+    if (customerView) {
+      days.setAttribute("aria-label", "Days of the month. Use arrow keys to move and Enter to select.");
+      days.addEventListener("keydown", (event) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+        if (!step || !event.target.dataset.date) return;
+        event.preventDefault();
+        let index = Array.prototype.indexOf.call(days.children, event.target) + step;
+        while (days.children[index]?.disabled) index += step;
+        const destination = days.children[index];
+        if (!destination) return;
+        event.target.tabIndex = -1;
+        destination.tabIndex = 0;
+        destination.focus();
+      });
     }
 
     container.addEventListener("click", (event) => {

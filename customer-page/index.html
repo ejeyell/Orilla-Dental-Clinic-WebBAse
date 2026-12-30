@@ -3,162 +3,71 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5fafb" data-light-color="#f5fafb" data-dark-color="#101820" />
+    <meta name="theme-color" content="#f5f8fd" data-light-color="#f5f8fd" data-dark-color="#0e1828" />
     <title>Request an Appointment | Orilla Dental Clinic</title>
+    <link rel="icon" href="dental-icon.svg" />
     <script src="../scripts/theme.js"></script>
     <link rel="stylesheet" href="customer.css" />
+    <script src="../scripts/booking.js" defer></script>
+    <script src="appointment-form.js" defer></script>
+    <script src="request-status.js" defer></script>
   </head>
   <body>
     <header class="customer-header">
-      <a class="clinic-brand" href="index.html" aria-label="Orilla Dental Clinic home">
-        <img class="brand-mark" src="dental-icon.svg" alt="" />
-        <span class="brand-name"><strong class="brand-text">ORILLA DENTAL</strong><strong class="brand-sub">CLINIC</strong><small class="doctor-name">Dr. Raul A. Orilla</small></span>
-      </a>
+      <div class="page-width header-inner">
+        <a class="clinic-brand" href="index.html" aria-label="Orilla Dental Clinic home">
+          <img src="dental-icon.svg" width="44" height="44" alt="" />
+          <span>Orilla Dental Clinic<small>Dr. Raul A. Orilla</small></span>
+        </a>
+        <div class="header-tools">
+          <p id="clinic-availability" class="clinic-availability" role="status" hidden></p>
+          <button type="button" class="secondary" id="check-status" aria-haspopup="dialog">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/>
+              <rect x="9" y="2" width="6" height="5" rx="1.5"/><path d="m8.5 14 2.5 2.5 4.5-5"/>
+            </svg>
+            Check status
+          </button>
+        </div>
+      </div>
     </header>
 
-    <main class="customer-layout">
-      <section class="welcome-panel">
-        <p class="eyebrow">YOUR SMILE, OUR CARE</p>
-        <h1>Request an appointment</h1>
-        <p class="intro">Tell us what you need and when you would like to visit. Our clinic team will contact you to confirm an available schedule.</p>
-        <div class="clinic-availability is-open" id="clinic-availability" role="status" aria-live="polite">
-          <span class="availability-dot" aria-hidden="true"></span>
-          <div><strong id="clinic-availability-title">Clinic is open</strong><p id="clinic-availability-message">You may send an appointment request. Our team will contact you to confirm your schedule.</p></div>
+    <main class="page-width">
+      <section class="welcome" aria-labelledby="page-title">
+        <div class="welcome-copy">
+          <h1 id="page-title">Request an <span>appointment</span></h1>
+          <p id="booking-intro">Choose your preferred date and time. Our team will contact you to confirm your visit.</p>
         </div>
-        <div class="request-note">
-          <span class="note-icon" aria-hidden="true">i</span>
-          <p aria-live="polite"><strong id="booking-note-heading">This is an appointment request.</strong> <span id="booking-note-body">Please wait for the clinic to confirm your date and time.</span></p>
-        </div>
-        <div class="contact-hint">
-          <span aria-hidden="true">⌖</span>
-          <p><strong>Orilla Dental Clinic</strong><br />We’ll use your contact details only to follow up about this request.</p>
-        </div>
+        <img class="welcome-art" src="smile.svg" alt="" />
       </section>
-
-      <section class="form-card" aria-labelledby="form-heading">
-        <div class="form-card-heading">
-          <div>
-            <p class="eyebrow">ONLINE BOOKING</p>
-            <h2 id="form-heading">Appointment details</h2>
-          </div>
-          <span class="secure-badge">Request form</span>
-        </div>
-        <iframe
-          class="appointment-form"
-          title="Orilla Dental Clinic appointment request form"
-          src="appointment-form.html">
-          <p>Your browser cannot display the form. <a href="appointment-form.html">Open the appointment request form</a>.</p>
-        </iframe>
-      </section>
+      <p id="closed-message" class="notice" hidden>The clinic is closed. You can still send a request for review when we reopen.</p>
+      <form id="appointment-request-form" class="request-form" method="post" aria-label="Appointment request"></form>
+      <noscript>Please enable JavaScript to request an appointment or check its status.</noscript>
     </main>
+    <footer class="customer-footer page-width">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM8.5 12l2.5 2.5 4.5-5"/></svg>
+      <span>We’ll use your contact details only to follow up about your visit.</span>
+    </footer>
 
-    <section class="request-status-card" aria-labelledby="request-status-heading">
-      <div>
-        <p class="eyebrow">REQUEST UPDATES</p>
-        <h2 id="request-status-heading">Check your request status</h2>
-        <p>Enter the same name and phone number you used when requesting an appointment.</p>
+    <dialog id="status-dialog" aria-labelledby="request-status-heading" aria-describedby="status-help">
+      <div class="status-heading">
+        <h2 id="request-status-heading">Request status</h2>
+        <button type="button" id="close-status" aria-label="Close request status">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
       </div>
-      <form id="status-lookup-form" class="status-lookup-form">
-        <label for="status-name">Full name</label>
-        <input id="status-name" name="name" autocomplete="name" required />
-        <label for="status-contact">Phone number</label>
-        <input id="status-contact" name="contact" type="tel" autocomplete="tel" required />
-        <button type="submit">Check status</button>
+      <p id="status-help">Use the name and phone number from your appointment request.</p>
+      <form id="status-lookup-form" method="post">
+        <label>Full name<input id="status-name" name="name" maxlength="100" autocomplete="name" required autofocus /></label>
+        <label>Phone number<input id="status-contact" name="contact" maxlength="30" type="tel" autocomplete="tel" required /></label>
+        <button type="submit" class="primary">Check status</button>
       </form>
-      <div id="request-status-results" class="request-status-results" role="status" aria-live="polite" hidden></div>
-    </section>
-
-    <footer class="customer-footer">© Orilla Dental Clinic <span>•</span> Appointment requests are subject to confirmation.</footer>
-    <script src="../scripts/booking.js"></script>
-    <script>
-      const booking = window.clinicBooking;
-      const clinicStatusKey = "orilla-dental-clinic-status";
-      const appointmentFrame = document.querySelector(".appointment-form");
-      const availability = document.querySelector("#clinic-availability");
-      const availabilityTitle = document.querySelector("#clinic-availability-title");
-      const availabilityMessage = document.querySelector("#clinic-availability-message");
-      const statusLookupForm = document.querySelector("#status-lookup-form");
-      const statusResults = document.querySelector("#request-status-results");
-      function showBookingMode() {
-        let firstCome = false;
-        try { firstCome = booking.readSettings().bookingMode === "fcfs"; }
-        catch (error) { /* The form handles unavailable settings. */ }
-        document.querySelector("#booking-note-heading").textContent =
-          firstCome ? "First come, first served." : "This is an appointment request.";
-        document.querySelector("#booking-note-body").textContent = firstCome
-          ? "Request a date and wait for confirmation. On your visit, check in at reception. Your place in line depends on when you arrive."
-          : "Please wait for the clinic to confirm your date and time.";
-      }
-      showBookingMode();
-      window.addEventListener("message", (event) => {
-        const origin = location.protocol === "file:" ? "null" : location.origin;
-        if (event.source !== appointmentFrame.contentWindow || event.origin !== origin) return;
-        const { type, height } = event.data || {};
-        if (type === "orilla-appointment-form-height" && Number.isFinite(height) && height > 0 && height < 10000) {
-          appointmentFrame.style.height = `${Math.ceil(height)}px`;
-        }
-      });
-      function showRequestStatuses(name, contact) {
-        statusResults.replaceChildren();
-        let appointments = [];
-        let settings;
-        try {
-          appointments = booking.readAppointments();
-          settings = booking.readSettings();
-        } catch (error) { /* Display saved details if only the dentist roster is unavailable. */ }
-        const patient = booking.patientIdentity(name, contact);
-        const matches = appointments.filter((item) => patient && item.requested
-          && booking.patientIdentity(item.name, item.contact) === patient);
-        statusResults.hidden = false;
-        if (!matches.length) {
-          statusResults.textContent = "No requests matched those details. Check the name and phone number and try again.";
-          statusResults.className = "request-status-results is-pending";
-          return;
-        }
-        matches.sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
-        matches.forEach((request) => {
-          const status = request.requestStatus || "pending";
-          const item = document.createElement("article");
-          item.className = `request-status-item is-${status}`;
-          const heading = document.createElement("strong");
-          heading.textContent = status === "confirmed" ? "Request approved" : status === "declined" ? "Request not approved" : "Request awaiting review";
-          const details = document.createElement("p");
-          const date = booking.formatDate(request.date) || "Date not specified";
-          const dentist = status === "confirmed" && request.dentistId && settings
-            ? booking.dentistName(settings, request.dentistId) : "";
-          details.textContent = [request.reason || "Appointment", date, booking.scheduleLabel(request), dentist]
-            .filter(Boolean).join(" · ");
-          item.append(heading, details);
-          statusResults.append(item);
-        });
-      }
-      statusLookupForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const fields = new FormData(statusLookupForm);
-        showRequestStatuses(fields.get("name"), fields.get("contact"));
-      });
-      window.addEventListener("storage", (event) => {
-        if (event.key === booking.settingsKey || event.key === null) showBookingMode();
-        if ([booking.appointmentKey, booking.settingsKey, null].includes(event.key) && !statusResults.hidden) {
-          const fields = new FormData(statusLookupForm);
-          if (fields.get("name") && fields.get("contact")) showRequestStatuses(fields.get("name"), fields.get("contact"));
-        }
-      });
-      function applyClinicStatus(status) {
-        const isOpen = status !== "closed";
-        availability.classList.toggle("is-open", isOpen);
-        availability.classList.toggle("is-closed", !isOpen);
-        availabilityTitle.textContent = isOpen ? "Clinic is open" : "Clinic is currently closed";
-        availabilityMessage.textContent = isOpen
-          ? "You may send an appointment request. Our team will contact you to confirm your schedule."
-          : "You may still send a request. Our team will follow up when the clinic is open.";
-      }
-      let savedClinicStatus = "open";
-      try { savedClinicStatus = localStorage.getItem(clinicStatusKey) || "open"; } catch (error) { /* Default to open. */ }
-      applyClinicStatus(savedClinicStatus);
-      window.addEventListener("storage", (event) => {
-        if (event.key === clinicStatusKey) applyClinicStatus(event.newValue || "open");
-      });
-    </script>
+      <div id="request-status-results" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <nav id="status-pages" aria-label="Appointment requests" hidden>
+        <button id="newer-request" class="text-button" type="button">‹ Newer</button>
+        <span aria-live="polite"></span>
+        <button id="older-request" class="text-button" type="button">Older ›</button>
+      </nav>
+    </dialog>
   </body>
 </html>
