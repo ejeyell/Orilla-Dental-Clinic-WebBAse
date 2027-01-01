@@ -159,7 +159,9 @@
 .patient-sidebar { display: grid; min-width: 0; gap: 12px; position: sticky; top: 0; }
 .patient-directory { overflow: hidden; }
 .patient-directory .workspace-card-heading { display: grid; gap: 10px; }
-.patient-directory-list { display: grid; max-height: max(180px, calc(100dvh - 19rem)); overflow: auto; border-top: 1px solid var(--booking-border); }
+.patient-directory .directory-filter { padding: 0; }
+.directory-filter button { flex: 1 1 auto; }
+.patient-directory-list { display: grid; max-height: max(180px, calc(100dvh - 22rem)); overflow: auto; border-top: 1px solid var(--booking-border); }
 .patient-directory-item { display: grid; gap: 4px; min-width: 0; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--booking-border); background: var(--booking-surface); color: var(--booking-text); text-align: left; cursor: pointer; }
 .patient-directory-item strong { font-size: .89rem; overflow-wrap: anywhere; }
 .patient-directory-item span { color: var(--booking-muted); font-size: .73rem; overflow-wrap: anywhere; }

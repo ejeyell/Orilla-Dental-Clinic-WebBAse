@@ -202,6 +202,8 @@ h2 { gap: 12px; font-weight: 685; font-size: 1.32rem; letter-spacing: -.035em; l
 #request-availability { color: var(--booking-open); font-size: .82rem; margin-top: 8px; font-weight: 550; }
 #request-availability.error { color: var(--booking-full); }
 .patient { display: flex; flex-direction: column; gap: 19px; }
+#patient-name-help { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.patient input:user-invalid { border-color: var(--booking-full); }
 label { display: grid; gap: 7px; color: var(--ink); font-size: .9rem; font-weight: 600; min-width: 0; }
 .input-wrap { display: block; position: relative; }
 .input-wrap .icon { position: absolute; left: 14px; top: calc(50% - 10px); color: var(--faint); pointer-events: none; }

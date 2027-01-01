@@ -63,6 +63,10 @@
               <section class="workspace-panel patient-directory" aria-labelledby="patient-directory-heading">
                 <div class="workspace-card-heading">
                   <h2 id="patient-directory-heading">Patient directory</h2>
+                  <div class="workspace-tabs directory-filter" role="group" aria-label="Profile status">
+                    <button type="button" id="active-patients" aria-pressed="true">Active</button>
+                    <button type="button" id="removed-patients" aria-pressed="false">Removed <span>0</span></button>
+                  </div>
                   <label class="workspace-field">Search patients <input id="patient-search" type="search" placeholder="Name, phone, or patient ID" autocomplete="off" /></label>
                 </div>
                 <div class="patient-directory-list" id="patient-directory-list"></div>

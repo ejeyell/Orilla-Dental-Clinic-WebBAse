@@ -72,9 +72,44 @@
     return normalizedName && phone ? `identity:${normalizedName}|${phone}` : "";
   }
 
+  // Filter obvious junk without using a name dictionary. Staff still need to
+  // check who made a request before confirming it.
+  function requestNameIssue(value) {
+    const name = String(value || "").normalize("NFKC").trim().replace(/\s+/gu, " ");
+    const words = name.split(" ");
+    const wordPattern = /^\p{L}[\p{L}\p{M}]*(?:['’‐‑-]\p{L}[\p{L}\p{M}]*)*\.?$/u;
+    if (name.length > 100 || /\p{Default_Ignorable_Code_Point}/u.test(name) || !words.every((word) => wordPattern.test(word))) {
+      return "Check your full name. Use letters, spaces, apostrophes or hyphens, with periods only after initials or abbreviations.";
+    }
+    // Fold accents for comparisons only. Keep the original spelling on the request.
+    const parts = words.map((word) => word.toLowerCase().normalize("NFD").replace(/[^\p{L}]/gu, ""));
+    const names = parts.filter((part) => !/^(jr|sr|ii|iii|iv|v)$/.test(part));
+    const full = (part) => [...part].length >= 2;
+    if (names.filter(full).length < 2 || !full(names[0]) || !full(names.at(-1))) {
+      return "Enter both your first and last name with at least two letters each. You can include a middle initial.";
+    }
+    const placeholder = /^(?:test(?:er|ing)?|sample|example|dummy|fake(?:person)?|troll|spam|prank|anonymous|unknown|none|null|undefined|admin|user|patient|customer|firstname|lastname|fullname|name|noname|nobody)+$/;
+    const junk = /^(?:asd|qwe|zxc|haha|hehe|lol|lmao|fuck|shit|gago|putangina)+$/;
+    const sequences = ["abcdefghijklmnopqrstuvwxyz", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+    const suspicious = (part) => {
+      if (!full(part)) return false;
+      if (placeholder.test(part) || junk.test(part) || /^(.)\1+$/u.test(part) || /(.)\1{3}/u.test(part)
+        || /(.{2,4})\1{2}/u.test(part) || /[b-df-hj-np-tv-xz]{6}|^[b-df-hj-np-tv-xz]{5}$/.test(part)) return true;
+      if (part.length < 3) return false;
+      const reversed = [...part].reverse().join("");
+      return sequences.some((row) => row.includes(part) || row.includes(reversed));
+    };
+    if (names.some(suspicious) || names.every((part) => part === names[0])
+      || /^(?:not(?:a)?real(?:person)?|johndoe|janedoe|noone|blahblah|helloworld)$/.test(names.join(""))) {
+      return "Please enter the patient’s actual first and last name. If the spelling is correct, contact the clinic to book.";
+    }
+    return "";
+  }
+
   // Share these checks between both public forms and the final locked write.
   function requestFieldIssue({ name, contact, reason }) {
-    const fullName = String(name || "").trim().normalize("NFC");
+    const nameIssue = requestNameIssue(name);
+    if (nameIssue) return { field: "name", message: nameIssue };
     const visit = String(reason || "").trim();
     const number = String(contact || "").trim();
     function filler(text) {
@@ -82,11 +117,6 @@
       return [...letters].length < 2 || /^(.)\1+$/u.test(letters)
         || /^(?:asdf(?:ghjkl?)?|qwerty(?:uiop)?|test(?:ing)?|sample|dummy|troll|spam|abc(?:def)?|xyz|none)+$/.test(letters)
         || /(.)\1{4}/u.test(letters) || /^(.{2,4})\1{3,}$/u.test(letters);
-    }
-    if (fullName.length > 100 || filler(fullName)
-      || !/^[\p{L}][\p{L}\p{M} .’'‐‑-]*$/u.test(fullName)
-      || !/\p{L}\p{M}*\p{L}/u.test(fullName)) {
-      return { field: "name", message: "Enter your full name using at least two letters. Check the spelling before sending." };
     }
     const digits = phoneNumber(number);
     if (number.length > 30 || !/^\+?[\d ()-]+$/.test(number)

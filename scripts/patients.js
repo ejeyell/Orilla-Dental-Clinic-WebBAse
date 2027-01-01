@@ -102,13 +102,13 @@
     });
   }
 
-  // Another tab may have merged this patient or removed an unused extra tooth.
-  function writeToothRecord(patientId, numbers, write) {
+  // Another tab may have removed or merged this patient, or changed the chart.
+  function writeChartRecord(patientId, numbers, write) {
     const extras = numbers.filter((id) => !teeth.has(id));
     return transaction(["records", "profiles"], "readwrite", (store, tx) => {
       const profile = tx.objectStore("profiles").get(patientId);
       profile.onsuccess = () => {
-        if (!profile.result) return tx.abort();
+        if (!profile.result || profile.result.removedAt) return tx.abort();
         const saved = profile.result.extraTeeth || [];
         if (extras.some((id) => !saved.some((tooth) => tooth.id === id))) return tx.abort();
         write(store, tx);
@@ -166,6 +166,7 @@
           if (links.has(key)) continue;
           const patient = identity(visit.name, visit.contact);
           let profile = patient && links.get(patient);
+          if (profile?.removedAt) continue;
           if (!profile) {
             profile = newProfile();
             profile.name = visit.name.trim();
@@ -229,7 +230,13 @@
       byReference.set(source.key, entry);
     }
     entries.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-    return { entries, byReference };
+    // Resolve all links before filtering. A removed chart must not come back
+    // as a draft via a visit, installment or an old name after a merge.
+    return {
+      entries: entries.filter((entry) => !entry.removedAt),
+      removed: entries.filter((entry) => entry.removedAt),
+      byReference,
+    };
   }
 
   function patientLinks(entry) {
@@ -327,7 +334,7 @@
         if (!profile.id) continue;
         const read = profiles.get(profile.id);
         read.onsuccess = () => {
-          if (!read.result || read.result.updatedAt !== profile.updatedAt
+          if (!read.result || read.result.removedAt || read.result.updatedAt !== profile.updatedAt
             || read.result.name !== profile.name) tx.abort();
         };
       }
@@ -548,8 +555,9 @@
 
   async function followUpList() {
     const profiles = await transaction("profiles", "readonly", (store) => store.getAll());
-    return profiles.map(({ id, name, contact = "", clinicianId = "", clinicianName = "", followUps = [], links = [] }) =>
-      ({ id, name, contact, clinicianId, clinicianName, followUps, links }))
+    return profiles.filter((profile) => !profile.removedAt)
+      .map(({ id, name, contact = "", clinicianId = "", clinicianName = "", followUps = [], links = [] }) =>
+        ({ id, name, contact, clinicianId, clinicianName, followUps, links }))
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   }
 
@@ -570,7 +578,7 @@
         const read = store.get(patientId);
         read.onsuccess = () => {
           const profile = read.result;
-          if (!profile) {
+          if (!profile || profile.removedAt) {
             issue = "This patient profile is no longer available. Refresh and choose the current profile.";
             return;
           }
@@ -672,7 +680,7 @@
       if (!current?.id) return store.add(profile);
       const stored = store.get(profile.id);
       stored.onsuccess = () => {
-        if (!stored.result || stored.result.updatedAt !== current.updatedAt) return tx.abort();
+        if (!stored.result || stored.result.updatedAt !== current.updatedAt || stored.result.removedAt !== current.removedAt) return tx.abort();
         if (!removingTooth) return store.put(profile);
         const records = tx.objectStore("records").index("patient").getAll(profile.id);
         records.onsuccess = () => {
@@ -711,6 +719,8 @@
     const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: "PHP" });
     const search = root.querySelector("#patient-search");
     const directory = root.querySelector("#patient-directory-list");
+    const activeTab = root.querySelector("#active-patients");
+    const removedTab = root.querySelector("#removed-patients");
     const detail = root.querySelector("#patient-detail");
     const message = root.querySelector("#patients-message");
     const profileForm = document.querySelector("#patient-profile-form");
@@ -735,6 +745,8 @@
     const newPatient = root.querySelector("#new-patient");
     const urls = [];
     let entries = [];
+    let removed = [];
+    let showingRemoved = false;
     let selected = null;
     let editingProfile = null;
     let mergeSource = null;
@@ -772,19 +784,36 @@
     });
 
     function updateReference(entry) {
-      const [kind, ...id] = entry.key.split(":");
       const url = new URL(location.href);
       for (const key of ["patient", "appointment", "installment", "record"]) url.searchParams.delete(key);
       openedRecord = null;
-      url.searchParams.set(kind, id.join(":"));
+      if (entry) {
+        const [kind, ...id] = entry.key.split(":");
+        url.searchParams.set(kind, id.join(":"));
+      }
       history.replaceState(history.state, "", url);
     }
 
+    function switchDirectory(showRemoved) {
+      if (showRemoved === showingRemoved) return;
+      showingRemoved = showRemoved;
+      announce("");
+      search.value = "";
+      updateReference(null);
+      refresh();
+    }
+
     function renderDirectory() {
+      activeTab.setAttribute("aria-pressed", String(!showingRemoved));
+      removedTab.setAttribute("aria-pressed", String(showingRemoved));
+      removedTab.querySelector("span").textContent = removed.length;
       const term = search.value.trim().toLocaleLowerCase();
-      const results = entries.filter((entry) => matchesPatient(entry, term));
+      const results = (showingRemoved ? removed : entries).filter((entry) => matchesPatient(entry, term));
       directory.replaceChildren();
-      if (!results.length) directory.append(element("p", term ? "No patients match this search." : "No patients added yet.", "workspace-empty"));
+      if (!results.length) {
+        const empty = showingRemoved ? "No removed profiles." : "No active patients.";
+        directory.append(element("p", term ? "No patients match this search." : empty, "workspace-empty"));
+      }
       results.forEach((entry) => {
         const row = button("", "patient-directory-item", () => {
           announce("");
@@ -828,6 +857,42 @@
 
     function profileLabel(entry) {
       return [entry.name, entry.contact, entry.birthDate && formatDate(entry.birthDate), entry.id || "Profile pending"].filter(Boolean).join(" · ");
+    }
+
+    async function changeProfileStatus(entry) {
+      const restoring = Boolean(entry.removedAt);
+      const action = restoring ? "Restore profile" : "Remove profile";
+      if (!await window.clinicDialogs.confirm({
+        title: action + "?",
+        message: profileLabel(entry) + (restoring
+          ? ". Return this profile and its follow-ups to the active lists?"
+          : ". This hides the profile and its follow-ups. Appointments, payments, notes and files are kept. You can restore it from Removed."),
+        accept: action,
+        danger: !restoring,
+      })) return;
+      const { key, sources, ...profile } = entry;
+      profile.updatedAt = new Date(Math.max(Date.now(), (Date.parse(entry.updatedAt) || 0) + 1)).toISOString();
+      if (restoring) delete profile.removedAt;
+      else profile.removedAt = profile.updatedAt;
+      try {
+        await saveProfile(profile, entry);
+      } catch {
+        announce("The profile could not be updated. Check for changes in another tab and try again.", true);
+        return refresh();
+      }
+      window.dispatchEvent(new Event("clinic:follow-ups-changed"));
+      window.clinicHistory?.record({
+        eventType: "record", category: "Patient profile", patientId: entry.id,
+        patientName: entry.name, contact: entry.contact,
+        action: restoring ? "Profile restored" : "Profile removed",
+      });
+      if (!root.isConnected) return;
+      search.value = "";
+      showingRemoved = false;
+      updateReference(restoring ? entry : null);
+      announce(restoring ? `Restored ${entry.name}.` : `Removed ${entry.name}. You can restore the profile from Removed.`);
+      await refresh();
+      root.scrollTop = 0;
     }
 
     function updateMergePhone() {
@@ -1127,7 +1192,7 @@
       });
       if (!approved) return;
       try {
-        await transaction("records", "readwrite", (store, tx) => {
+        await writeChartRecord(record.patientId, [], (store, tx) => {
           const request = store.get(record.id);
           request.onsuccess = () => {
             if (request.result?.patientId !== record.patientId) return tx.abort();
@@ -1235,7 +1300,7 @@
           danger: true,
         })) return;
         try {
-          await transaction("records", "readwrite", (store, tx) => {
+          await writeChartRecord(record.patientId, [], (store, tx) => {
             const request = store.get(record.id);
             request.onsuccess = () => {
               if (request.result?.patientId !== record.patientId) return tx.abort();
@@ -1320,7 +1385,7 @@
         }));
         try {
           // Check every selected tooth and commit the whole selection atomically.
-          await writeToothRecord(entry.id, numbers, (store, tx) => {
+          await writeChartRecord(entry.id, numbers, (store, tx) => {
             const stored = store.index("patient").getAll(entry.id);
             stored.onsuccess = () => {
               const latest = latestConditions(stored.result);
@@ -1767,13 +1832,25 @@
       const title = element("div");
       title.append(element("h2", entry.name), element("p", entry.id ? `Patient ID ${entry.id}` : "Create a profile to assign a patient ID and save records.", "workspace-muted"));
       const actions = element("div", "", "profile-actions");
+      if (entry.removedAt) {
+        actions.append(button("Restore profile", "primary-btn dialog-trigger", () => changeProfileStatus(entry)));
+        heading.append(title, actions);
+        const date = formatDate(booking.dateKey(new Date(entry.removedAt)));
+        profile.append(heading, element("p", `Removed ${date}. Restore this profile to access its chart, files and follow-ups.`, "patient-note"));
+        detail.append(profile);
+        if (scrollToChart) detail.scrollIntoView({ block: "nearest" });
+        return;
+      }
       actions.append(button(entry.id ? "Edit profile" : "Create profile",
         entry.id ? "table-button dialog-trigger" : "primary-btn dialog-trigger", () => openProfileForm(entry)));
       const exact = entries.some((item) => canMerge(entry, item));
       if (exact || entries.some((item) => canMerge(entry, item, item.name))) {
         actions.append(button(exact ? "Merge to" : "Correct name & merge", "table-button dialog-trigger", () => openMergeForm(entry)));
       }
-      if (entry.id) actions.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)));
+      if (entry.id) {
+        actions.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)),
+          button("Remove profile", "table-button is-danger dialog-trigger", () => changeProfileStatus(entry)));
+      }
       heading.append(title, actions);
       profile.append(heading);
       const info = element("div", "", "patient-profile-info");
@@ -1924,8 +2001,10 @@
         const params = new URLSearchParams(location.search);
         const reference = ["patient", "appointment", "installment"].find((key) => params.has(key));
         entries = index.entries;
+        removed = index.removed;
         selected = reference ? index.byReference.get(`${reference}:${params.get(reference)}`) || null
-          : entries.find((entry) => entry.id) || entries[0] || null;
+          : showingRemoved ? removed[0] : entries.find((entry) => entry.id) || entries[0] || null;
+        if (selected) showingRemoved = Boolean(selected.removedAt);
         if (reference && !selected) announce("This patient record is unavailable in this browser.", true);
         newPatient.disabled = false;
         renderDirectory();
@@ -1948,6 +2027,8 @@
     });
     removeExtra.addEventListener("click", () => saveExtraTooth(true));
     newPatient.addEventListener("click", () => openProfileForm());
+    activeTab.addEventListener("click", () => switchDirectory(false));
+    removedTab.addEventListener("click", () => switchDirectory(true));
     search.addEventListener("input", renderDirectory);
     fileInput.accept = allFileFormats;
     entryForm.elements.kind.addEventListener("change", updateFilePicker);
@@ -1986,7 +2067,7 @@
         announce("Patient profile saved.");
         refresh(true);
       } catch (error) {
-        announce(error.name === "ConstraintError" ? "That name and number already belong to a profile. Close this form and use the merge option after verifying the patient." : "The profile could not be saved. Reopen it if it was edited in another tab.", true, errorMessage);
+        announce(error.name === "ConstraintError" ? "That name and number already belong to a profile. Check Active and Removed before merging or restoring it." : "The profile could not be saved. Reopen it if it was edited in another tab.", true, errorMessage);
       } finally { submit.disabled = false; }
     });
 
@@ -2008,7 +2089,7 @@
           const entry = entries.find((item) => item.id === profile.id);
           if (entry) Object.assign(entry, { updatedAt, appointmentTeeth });
         } else {
-          await writeToothRecord(profile.id, numbers, (store, tx) => {
+          await writeChartRecord(profile.id, numbers, (store, tx) => {
             const stored = store.get(record.id);
             stored.onsuccess = () => {
               const latest = stored.result;
@@ -2049,7 +2130,7 @@
       try {
         if (!files.length && record.kind === "document") throw new Error("Choose at least one file for this record.");
         record.attachments = await Promise.all(files.map(acceptAttachment));
-        await writeToothRecord(record.patientId, record.teeth, (store) => store.add(record));
+        await writeChartRecord(record.patientId, record.teeth, (store) => store.add(record));
         entryForm.closest("dialog").close();
         notifyChange();
         if (!root.isConnected) return;
@@ -2082,7 +2163,7 @@
       let changed = false;
       submit.disabled = true;
       try {
-        await writeToothRecord(note.patientId, note.teeth, (store, tx) => {
+        await writeChartRecord(note.patientId, note.teeth, (store, tx) => {
           if (!original) return store.add(note);
           const stored = store.get(note.id);
           stored.onsuccess = () => {

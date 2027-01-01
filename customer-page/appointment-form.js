@@ -21,8 +21,9 @@
       <label>Full name
         <span class="input-wrap">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2c0-3 3-5 8-5s8 2 8 5v2"/></svg>
-          <input id="patient-name" name="name" type="text" placeholder="First and last name" autocomplete="name" maxlength="100" required aria-describedby="request-message" />
+          <input id="patient-name" name="name" type="text" placeholder="First and last name" autocomplete="name" maxlength="100" required aria-describedby="patient-name-help request-message" />
         </span>
+        <small id="patient-name-help">Use the patient’s full name. Staff will check the name and phone number before confirming.</small>
       </label>
       <label>Phone number
         <span class="input-wrap">
@@ -91,10 +92,22 @@
   let calendar;
   let sent;
 
-  function showError(text = "") {
+  function showError(text = "", field = null) {
+    if (field) field.closest("label").after(message);
+    else if (text) submit.before(message);
     message.textContent = text;
     message.hidden = !text;
   }
+
+  // Keep the correction beside the field, even on a repeated submit. Native
+  // validation bubbles can cover the next input on small screens.
+  form.addEventListener("invalid", (event) => {
+    const field = event.target;
+    if (!field.validity.customError || !field.closest(".patient")) return;
+    event.preventDefault();
+    showError(field.validationMessage, field);
+    field.focus();
+  }, true);
 
   function selectDate(value) {
     date.value = value;
@@ -257,8 +270,6 @@
     const invalid = booking.requestFieldIssue(request);
     if (invalid) {
       const field = form.elements[invalid.field];
-      showError(invalid.message);
-      field.focus();
       field.setCustomValidity(invalid.message);
       field.reportValidity();
       return;
