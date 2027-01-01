@@ -45,8 +45,12 @@
   function updateAppointments(change, fallback) {
     return withScheduleLock(() => {
       const appointments = readAppointments(fallback);
-      const updated = change(appointments, readSettings());
+      const settings = readSettings();
+      // Staff actions can mutate a visit in place, including when reopening a request.
+      const previous = window.clinicHistory?.recordVisitAssignments && new Map(appointments.map((item) => [item.id, item.dentistId]));
+      const updated = change(appointments, settings);
       localStorage.setItem(appointmentKey, JSON.stringify(updated));
+      if (previous) window.clinicHistory.recordVisitAssignments(previous, updated, settings);
       window.refreshPendingRequestBadges?.();
       return updated;
     });

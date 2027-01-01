@@ -124,13 +124,6 @@
                   </table>
                 </div>
               </section>
-              <section class="workspace-panel calendar-next-up" aria-labelledby="day-next-title">
-                <div class="workspace-heading-row">
-                  <h2 id="day-next-title"><svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Next in line</h2>
-                  <a class="workspace-link" href="controls.html" data-admin-route>Manage queue <svg viewBox="0 0 24 24" class="day-icon" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
-                </div>
-                <ol id="day-next-list" class="calendar-next-list"></ol>
-              </section>
             </div>
             <aside class="day-tools" aria-label="Calendar and dentist capacity">
               <section id="calendar-panel" class="workspace-panel" aria-label="Appointment calendar">
@@ -297,8 +290,6 @@
         document.querySelector("#day-pending").textContent = String(pending.length);
         document.querySelector("#day-requests-link").href = `requests.html?date=${encodeURIComponent(selectedDate)}`;
         renderDentistLoad(selectedAppointments);
-        renderNextUp(queue.lines);
-        document.querySelector(".calendar-next-up").hidden = selectedDate !== currentLocalDate;
 
         visibleAppointments.forEach((appointment) => {
           const row = document.createElement("tr");
@@ -427,35 +418,6 @@
           list.append(item);
         }
         if (!list.childElementCount) list.textContent = "No active dentists.";
-      }
-
-      function renderNextUp(lines) {
-        const list = document.querySelector("#day-next-list");
-        list.replaceChildren();
-        if (!lines.size) {
-          const empty = document.createElement("li");
-          empty.className = "workspace-muted";
-          empty.textContent = "No patients waiting to be called.";
-          list.append(empty);
-          return;
-        }
-        for (const [id, line] of lines) {
-          const item = document.createElement("li");
-          const title = document.createElement("strong");
-          title.textContent = `${booking.dentistName(settings, id)} · ${line.length} waiting`;
-          item.append(title);
-          for (const [index, appointment] of line.slice(0, 3).entries()) {
-            const link = document.createElement("a");
-            link.className = "workspace-link";
-            link.href = `patients.html?appointment=${encodeURIComponent(appointment.id)}`;
-            link.dataset.adminRoute = "";
-            link.textContent = `${index + 1}. ${appointment.name}`;
-            const time = document.createElement("span");
-            time.textContent = booking.arrivalTime(appointment);
-            item.append(link, time);
-          }
-          list.append(item);
-        }
       }
 
       function createButton(text, className, label) {

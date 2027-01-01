@@ -39,5 +39,30 @@
     }
   }
 
-  window.clinicHistory = { read, record };
+  // Store names as they appeared at the time, even if the roster changes.
+  function assignment(from, to, scope, context) {
+    const fromName = from?.name || "Unassigned";
+    const toName = to?.name || "Unassigned";
+    return {
+      eventType: "assignment", category: "Clinician assignment", status: scope,
+      action: !to?.id ? "Clinician cleared" : from?.id ? "Clinician reassigned" : "Clinician assigned",
+      fromId: from?.id || "", toId: to?.id || "", fromName, toName,
+      details: [`${fromName} → ${toName}`, context].filter(Boolean).join(" · "),
+    };
+  }
+
+  function recordVisitAssignments(previous, visits, settings) {
+    const dentist = (id) => id && (settings.dentists.find((item) => item.id === id) || { id, name: "Former clinician" });
+    for (const visit of visits) {
+      const before = previous.get(visit.id) || "";
+      if (before === (visit.dentistId || "")) continue;
+      const date = window.clinicBooking.formatDate(visit.date, { dateStyle: "medium" });
+      record({
+        ...assignment(dentist(before), dentist(visit.dentistId), "Appointment", [date, visit.reason].filter(Boolean).join(" · ")),
+        patientName: visit.name, contact: visit.contact, appointmentId: visit.id, appointmentDate: visit.date,
+      });
+    }
+  }
+
+  window.clinicHistory = { read, record, assignment, recordVisitAssignments };
 })();

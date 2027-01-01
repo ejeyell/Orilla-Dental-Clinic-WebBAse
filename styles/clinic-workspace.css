@@ -132,12 +132,6 @@
 .dentist-load-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 3px 9px; font-size: .8rem; overflow-wrap: anywhere; }
 .dentist-load-list li span { color: var(--booking-muted); }
 .dentist-load-list progress { width: 100%; height: 7px; accent-color: var(--booking-accent); }
-.calendar-next-up { display: grid; gap: 7px; padding-top: 10px; border-top: 1px solid var(--booking-border); }
-.calendar-next-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.calendar-next-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
-.calendar-next-list li { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px; background: var(--booking-muted-surface); border-radius: 8px; color: var(--booking-muted); font-size: .79rem; overflow-wrap: anywhere; }
-.calendar-next-list strong { grid-column: 1 / -1; color: var(--booking-text); }
-.calendar-next-list span { font-variant-numeric: tabular-nums; }
 .patient-name-link { color: var(--booking-accent); font-size: .95rem; }
 .request-date-scope { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 14px; color: var(--booking-muted); font-size: .84rem; }
 .request-date-scope[hidden] { display: none; }
@@ -180,6 +174,8 @@
 .merged-profiles { padding: 12px 18px; border-top: 1px solid var(--booking-border); }
 .merged-profiles summary { cursor: pointer; font-size: .86rem; font-weight: 650; color: var(--booking-accent); }
 .merged-profiles .patient-note { margin-top: 10px; }
+#profile-match-help.has-match { color: var(--booking-accent); font-weight: 600; }
+#profile-match-help.has-conflict { color: var(--booking-full); }
 #merge-phones, #merge-verification {
   background: var(--booking-selected);
   color: var(--booking-text);
@@ -193,6 +189,14 @@
 .patient-clinician { display: grid; gap: 5px; flex: 1 1 13rem; min-width: 0; font-size: .8rem; font-weight: 650; }
 .patient-clinician small { font-size: .74rem; font-weight: 400; }
 .patient-clinician .is-saved { color: var(--booking-open); }
+.assignment-history { border-top: 1px solid var(--booking-border); font-size: .84rem; }
+.assignment-history summary { cursor: pointer; padding: 12px 18px; color: var(--booking-accent); font-weight: 650; }
+.assignment-history summary:hover { background: var(--booking-muted-surface); }
+.assignment-history summary:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: -3px; }
+.assignment-history summary .workspace-chip { margin-left: 7px; }
+.assignment-body { display: grid; justify-items: start; gap: 12px; padding: 0 18px 14px; }
+.assignment-body ul { width: 100%; }
+.assignment-body .workspace-chip, .activity-type-assignment { color: var(--booking-accent); background: var(--booking-selected); }
 .patient-snapshot { padding: 12px 18px 16px; background: var(--booking-muted-surface); border-top: 1px solid var(--booking-border); }
 .patient-snapshot > .workspace-heading-row { margin-bottom: 10px; }
 .chart-summary-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 10px; margin: 0; }

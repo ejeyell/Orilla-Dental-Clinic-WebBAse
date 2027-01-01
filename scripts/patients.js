@@ -143,9 +143,28 @@
     return {
       id: createId("PT"), updatedAt: new Date().toISOString(),
       name: "", contact: "", alternateContacts: [], email: "", birthDate: "", notes: "",
-      clinicianId: "", clinicianName: "", links: [], appointmentTeeth: {},
+      clinicianId: "", clinicianName: "", assignmentHistory: [], links: [], appointmentTeeth: {},
       mergedProfiles: [], followUps: [], extraTeeth: [], nextExtraTooth: 1,
     };
+  }
+
+  // Save the change with the profile, so a failed or stale write leaves no history entry.
+  function assignClinician(profile, clinician, context) {
+    if ((profile.clinicianId || "") === (clinician?.id || "")) return;
+    const previous = { id: profile.clinicianId, name: profile.clinicianName };
+    const change = window.clinicHistory.assignment(previous, clinician, "Profile", context);
+    profile.assignmentHistory = [...(profile.assignmentHistory || []), {
+      ...change, occurredAt: profile.updatedAt, profileId: profile.id,
+    }];
+    profile.clinicianId = change.toId;
+    profile.clinicianName = clinician?.name || "";
+  }
+
+  function profileAssignments(profile) {
+    return (profile.assignmentHistory || []).map((item) => ({
+      ...item, patientId: profile.id, patientName: profile.name, contact: profile.contact,
+      details: item.profileId === profile.id ? item.details : `${item.details} · Merged profile ${item.profileId}`,
+    }));
   }
 
   // Read and claim visit links in a single IndexedDB transaction. Reopening a
@@ -172,10 +191,7 @@
             profile.name = visit.name.trim();
             profile.contact = visit.contact || "";
             const dentist = settings.dentists.find((item) => item.id === visit.dentistId);
-            if (dentist) {
-              profile.clinicianId = dentist.id;
-              profile.clinicianName = dentist.name;
-            }
+            if (dentist) assignClinician(profile, dentist, "Profile created from a completed visit");
             if (patient) {
               profile.links.push(patient);
               links.set(patient, profile);
@@ -281,7 +297,55 @@
       && (name === patientNameKey(source.name) || closeSpelling(source.name, target.name)));
   }
 
-  async function mergeProfiles(source, target, contact, correction) {
+  class ProfileConflict extends Error {}
+
+  function matchNumber(contact) {
+    const number = phoneNumber(contact);
+    return /^\+?[\d ()-]+$/.test(String(contact || "").trim()) && /^\d{7,15}$/.test(number)
+      && !/^(\d)\1+$/.test(number) ? number : "";
+  }
+
+  function samePatient(profile, target, current) {
+    const number = matchNumber(profile.contact);
+    const name = patientNameKey(profile.name);
+    return target.id && target.id !== current?.id && !target.removedAt && name && number
+      && name === patientNameKey(target.name) && (!current || name === patientNameKey(current.name))
+      && profilePhones(target).some((contact) => matchNumber(contact) === number);
+  }
+
+  function conflictingDetails(first, second) {
+    return ["birthDate", "email"].some((field) => first?.[field] && second[field]
+      && first[field].trim().toLowerCase() !== second[field].trim().toLowerCase());
+  }
+
+  // The unique link index also catches two tabs creating the same patient at
+  // once. Never merge on a historical spelling, a phone alone or an empty value.
+  async function saveOrMatchProfile(profile, current, matches) {
+    if (matches.length > 1) throw new ProfileConflict("Several profiles match. Review them and use Merge to.");
+    let [match] = matches;
+    if (!match) {
+      try {
+        await saveProfile(profile, current);
+        return profile;
+      } catch (error) {
+        const link = identity(profile.name, profile.contact);
+        if (error.name !== "ConstraintError" || !link) throw error;
+        match = await transaction("profiles", "readonly", (store) => store.index("links").get(link));
+        if (!match || !samePatient(profile, match, current)) throw error;
+      }
+    }
+    if (conflictingDetails(profile, match) || conflictingDetails(current, match)) {
+      throw new ProfileConflict("The birth date or email differs from the matching profile. Check the details before merging.");
+    }
+    const source = {
+      ...profile, id: current?.id, updatedAt: current?.updatedAt, key: current?.key, sources: current?.sources || [],
+      name: current?.name || profile.name, alternateContacts: profilePhones(profile, current || {}).slice(1),
+    };
+    const target = { ...match, sources: [] };
+    return mergeProfiles(source, target, profilePhones(target)[0], "", true);
+  }
+
+  async function mergeProfiles(source, target, contact, correction, automatic = false) {
     if (!canMerge(source, target, correction || source.name)) throw new Error("The full names must match.");
     const phones = profilePhones(target, source);
     if (!phones.includes(contact) && (phones.length || contact)) throw new Error("Choose a saved phone number.");
@@ -302,16 +366,24 @@
       ...phones.map((phone) => identity(target.name, phone))].filter(Boolean))];
     merged.followUps = [...(target.followUps || []), ...(source.followUps || [])];
     for (const field of ["birthDate", "email"]) merged[field] ||= source[field] || "";
+    merged.assignmentHistory = [...(target.assignmentHistory || []), ...(source.assignmentHistory || [])];
     if (!target.clinicianId && source.clinicianId) {
-      merged.clinicianId = source.clinicianId;
-      merged.clinicianName = source.clinicianName;
+      assignClinician(merged, { id: source.clinicianId, name: source.clinicianName }, "Inherited from merged profile");
     }
-    merged.mergedProfiles = [...(target.mergedProfiles || []), ...(source.mergedProfiles || []), {
+    merged.mergedProfiles = [...(target.mergedProfiles || []), ...(source.mergedProfiles || [])];
+    if (automatic && source.notes && !`\n\n${merged.notes || ""}\n\n`.includes(`\n\n${source.notes}\n\n`)) {
+      const combined = [merged.notes, source.notes].filter(Boolean).join("\n\n");
+      if (combined.length <= 4000) merged.notes = combined;
+      else if (!source.key) throw new ProfileConflict("The combined notes exceed 4,000 characters. Save the additional notes as a chart entry.");
+    }
+    // A repeat of New patient reuses the chart without creating a phantom ID.
+    if (source.key) merged.mergedProfiles.push({
       id: source.id, name: source.name, contact: source.contact, email: source.email, birthDate: source.birthDate,
       clinicianName: source.clinicianName, notes: source.notes, mergedAt: merged.updatedAt,
+      automatic,
       correctedTo: correction ? target.name : "",
       previousContact: target.contact !== contact ? target.contact : "",
-    }];
+    });
 
     // Extra tooth IDs are local to each patient. Never conflate two E1s.
     const remap = new Map();
@@ -357,6 +429,7 @@
     });
     notifyChange();
     if (source.followUps?.length) window.dispatchEvent(new Event("clinic:follow-ups-changed"));
+    return merged;
   }
 
   function element(tag, value = "", className = "") {
@@ -617,6 +690,13 @@
     return saved;
   }
 
+  function activityOwner(event, byReference) {
+    return byReference.get(`patient:${event.patientId}`)
+      || byReference.get(`appointment:${event.appointmentId}`)
+      || byReference.get(`installment:${event.loanId}`)
+      || byReference.get(identity(event.patientName, event.contact));
+  }
+
   async function readActivity(events, patientId) {
     const profiles = await transaction("profiles", "readonly", (store) => store.getAll());
     const patients = new Map(profiles.map((profile) => [profile.id, profile]));
@@ -630,6 +710,7 @@
       ? store.index("patient").getAll(patientId) : store.getAll());
     const entries = [];
     for (const profile of patient ? [patient] : profiles) {
+      entries.push(...profileAssignments(profile));
       for (const task of profile.followUps || []) {
         const due = window.clinicBooking.formatDate(task.date, { dateStyle: "medium" });
         entries.push({
@@ -642,9 +723,7 @@
     }
     for (const event of events) {
       // Prefer explicit links over demographics, which can change after a visit.
-      const owner = byReference.get(`appointment:${event.appointmentId}`)
-        || byReference.get(`installment:${event.loanId}`)
-        || byReference.get(identity(event.patientName, event.contact));
+      const owner = activityOwner(event, byReference);
       const id = canonicalId(event.patientId) || owner?.id;
       if (patientId && id !== patientId) continue;
       const linked = event.appointmentId && patients.get(id)?.appointmentTeeth?.[event.appointmentId];
@@ -724,6 +803,8 @@
     const detail = root.querySelector("#patient-detail");
     const message = root.querySelector("#patients-message");
     const profileForm = document.querySelector("#patient-profile-form");
+    const matchHelp = profileForm.querySelector("#profile-match-help");
+    const matchInstructions = matchHelp.textContent;
     const mergeForm = document.querySelector("#patient-merge-form");
     const mergeTarget = mergeForm.elements.destination;
     const mergePhone = mergeForm.elements.phone;
@@ -745,6 +826,7 @@
     const newPatient = root.querySelector("#new-patient");
     const urls = [];
     let entries = [];
+    let references = new Map();
     let removed = [];
     let showingRemoved = false;
     let selected = null;
@@ -844,12 +926,30 @@
       return row;
     }
 
+    function automaticMatches(fields) {
+      return matchNumber(fields.contact) ? entries.filter((item) => samePatient(fields, item, editingProfile)) : [];
+    }
+
+    function previewMatch() {
+      const fields = Object.fromEntries(new FormData(profileForm));
+      const matches = automaticMatches(fields);
+      const [match] = matches;
+      const conflict = match && (conflictingDetails(fields, match) || conflictingDetails(editingProfile, match));
+      if (!match) matchHelp.textContent = matchInstructions;
+      else if (matches.length > 1) matchHelp.textContent = "Several profiles match. Review them and use Merge to.";
+      else if (conflict) matchHelp.textContent = `The email or birth date differs from the profile for ${match.name} · ${match.id}.`;
+      else matchHelp.textContent = `Saving will merge these details into ${match.name} · ${match.id}. The existing patient ID and phone numbers will be kept.`;
+      matchHelp.classList.toggle("has-match", Boolean(match));
+      matchHelp.classList.toggle("has-conflict", Boolean(conflict) || matches.length > 1);
+    }
+
     function openProfileForm(entry = null) {
       editingProfile = entry ? { ...entry } : null;
       profileForm.reset();
       profileForm.querySelector("h2").textContent = entry?.id ? "Edit patient profile" : "New patient profile";
       for (const field of ["name", "contact", "email", "birthDate", "notes"]) profileForm.elements[field].value = entry?.[field] || "";
       profileForm.elements.birthDate.max = booking.dateKey();
+      previewMatch();
       announce("", false, profileForm.querySelector("[data-dialog-message]"));
       profileForm.closest("dialog").showModal();
       profileForm.elements.name.focus();
@@ -1059,7 +1159,37 @@
       catch (error) { return []; }
     }
 
-    function clinicianField(entry) {
+    function assignmentPanel(entry, log) {
+      const panel = element("details", "", "assignment-history");
+      const summary = element("summary", "Clinician assignment history");
+      const count = element("span", "", "workspace-chip");
+      summary.append(count);
+      const visitChanges = log.filter((item) => item.eventType === "assignment" && activityOwner(item, references) === entry);
+      const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+      const body = element("div", "", "assignment-body");
+      panel.append(summary, body);
+      function render() {
+        const changes = [...profileAssignments(entry), ...visitChanges].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+        count.textContent = changes.length;
+        body.replaceChildren();
+        if (!changes.length) {
+          body.append(element("p", "No assignment changes recorded yet.", "workspace-muted"));
+          return;
+        }
+        const rows = element("ul", "", "patient-history");
+        for (const change of changes.slice(0, 3)) {
+          rows.append(historyRow(change.details, timestamp.format(new Date(change.occurredAt)), change.status));
+        }
+        const link = element("a", "View all assignments", "workspace-link");
+        link.href = `history.html?patient=${encodeURIComponent(entry.id)}&type=assignment`;
+        link.dataset.adminRoute = "";
+        body.append(rows, link);
+      }
+      render();
+      return { panel, render };
+    }
+
+    function clinicianField(entry, onChange) {
       const field = element("label", "Assigned clinician", "patient-clinician");
       const select = element("select", "", "booking-select");
       select.id = "patient-clinician";
@@ -1080,9 +1210,8 @@
           return announce("That clinician is inactive. Refresh the chart to see the current roster.", true);
         }
         const { key, sources, ...profile } = entry;
-        profile.clinicianId = clinician?.id || "";
-        profile.clinicianName = clinician?.name || "";
-        profile.updatedAt = new Date().toISOString();
+        profile.updatedAt = new Date(Math.max(Date.now(), (Date.parse(entry.updatedAt) || 0) + 1)).toISOString();
+        assignClinician(profile, clinician);
         select.disabled = true;
         try {
           await saveProfile(profile, entry);
@@ -1090,6 +1219,7 @@
           if (select.isConnected) {
             hint.textContent = clinician ? "Saved for new notes and records." : "Assignment cleared.";
             hint.classList.add("is-saved");
+            onChange();
           }
         } catch (error) {
           select.value = entry.clinicianId || "";
@@ -1864,8 +1994,11 @@
         fields.append(field);
       }
       if (fields.childElementCount) info.append(fields);
-      if (entry.id) info.append(clinicianField(entry));
+      const logEntries = window.clinicHistory?.read() || [];
+      const assignments = entry.id && assignmentPanel(entry, logEntries);
+      if (entry.id) info.append(clinicianField(entry, assignments.render));
       if (info.childElementCount) profile.append(info);
+      if (assignments) profile.append(assignments.panel);
       detail.append(profile);
 
       let records = [];
@@ -1932,7 +2065,7 @@
       }
       const liveAppointmentIds = new Set(entry.sources.filter((source) => source.kind === "appointment").map((source) => source.item.id));
       const recoveredVisits = new Set();
-      for (const log of window.clinicHistory?.read() || []) {
+      for (const log of logEntries) {
         if (![identity(log.patientName, log.contact), `appointment:${log.appointmentId}`, `installment:${log.loanId}`].some((key) => links.has(key))) continue;
         if (log.eventType === "payment" && Number.isFinite(Number(log.amount)) && Number(log.amount) !== 0) {
           paymentRows.push({ date: log.occurredAt, row: historyRow(log.action, `${formatDate(booking.dateKey(new Date(log.occurredAt)))} · ${currency.format(Number(log.amount))}`) });
@@ -1959,7 +2092,7 @@
         const previous = element("details", "", "merged-profiles");
         previous.append(element("summary", `Merged records (${entry.mergedProfiles.length})`));
         for (const item of entry.mergedProfiles) {
-          const info = [profileLabel(item), item.correctedTo && `Name corrected to ${item.correctedTo}`, item.email, item.clinicianName, item.previousContact && `Previous phone ${item.previousContact}`];
+          const info = [item.automatic && "Automatic match", profileLabel(item), item.correctedTo && `Name corrected to ${item.correctedTo}`, item.email, item.clinicianName, item.previousContact && `Previous phone ${item.previousContact}`];
           previous.append(element("p", [info.filter(Boolean).join(" · "), item.notes].filter(Boolean).join("\n"), "patient-note"));
         }
         profile.append(previous);
@@ -1998,6 +2131,7 @@
         const profiles = await transaction("profiles", "readonly", (store) => store.getAll());
         if (!root.isConnected || version !== refreshVersion) return;
         const index = createDirectory(profiles);
+        references = index.byReference;
         const params = new URLSearchParams(location.search);
         const reference = ["patient", "appointment", "installment"].find((key) => params.has(key));
         entries = index.entries;
@@ -2040,6 +2174,11 @@
       fileInput.focus();
     });
 
+    profileForm.addEventListener("input", (event) => {
+      if (event.target.name === "notes") return;
+      announce("", false, profileForm.querySelector("[data-dialog-message]"));
+      previewMatch();
+    });
     profileForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const current = editingProfile;
@@ -2059,15 +2198,18 @@
       const submit = profileForm.querySelector("[type=submit]");
       submit.disabled = true;
       try {
-        await saveProfile(profile, current);
+        const saved = await saveOrMatchProfile(profile, current, automaticMatches(profile));
         profileForm.closest("dialog").close();
         if (!root.isConnected) return;
-        updateReference({ key: `patient:${profile.id}` });
+        updateReference({ key: `patient:${saved.id}` });
         search.value = "";
-        announce("Patient profile saved.");
+        announce(saved.id === profile.id ? "Patient profile saved."
+          : `Matching details merged automatically into ${saved.name} · ${saved.id}.`);
         refresh(true);
       } catch (error) {
-        announce(error.name === "ConstraintError" ? "That name and number already belong to a profile. Check Active and Removed before merging or restoring it." : "The profile could not be saved. Reopen it if it was edited in another tab.", true, errorMessage);
+        const conflict = "That name and number already belong to a profile. Check Active and Removed before merging or restoring it.";
+        announce(error instanceof ProfileConflict ? error.message : error.name === "ConstraintError" ? conflict
+          : "The profile could not be saved. Reopen it if it was edited in another tab.", true, errorMessage);
       } finally { submit.disabled = false; }
     });
 

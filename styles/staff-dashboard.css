@@ -323,7 +323,7 @@ body .day-board #day-clinician { padding-right: 34px; cursor: pointer; }
 .day-appointments-table tr .workspace-empty { text-align: center; padding-block: 34px; }
 .day-appointments-table .workspace-empty button { display: flex; margin: 12px auto 0; }
 
-#calendar-panel, .day-schedule-main .day-capacity, .day-list .calendar-next-up { padding: 17px 18px; }
+#calendar-panel, .day-schedule-main .day-capacity { padding: 17px 18px; }
 #staff-calendar { gap: 8px; }
 #staff-calendar .booking-calendar-navigation { grid-template-columns: minmax(0,1fr) auto auto; }
 #staff-calendar .booking-calendar-month { grid-area: 1 / 1; text-align: left; font-size: 1.05rem; letter-spacing: -.025em; font-weight: 670; }
@@ -364,14 +364,6 @@ body .day-board #day-clinician { padding-right: 34px; cursor: pointer; }
 .capacity-filter progress::-webkit-progress-value { background: var(--booking-accent); border-radius: 4px; }
 .unassigned-filter { background: var(--booking-selected); color: var(--booking-accent); padding: 9px 12px; border-radius: 10px; font-weight: 590; }
 .unassigned-filter::after { content: "→"; }
-.day-list .calendar-next-up { gap: 13px; }
-.day-list .calendar-next-up .workspace-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; }
-.day-list .calendar-next-up .workspace-link:hover { text-decoration: underline; }
-.calendar-next-up h2 .day-icon { color: var(--booking-accent); }
-.calendar-next-up .workspace-link .day-icon { width: 16px; }
-.day-list .calendar-next-list { gap: 10px; }
-.day-list .calendar-next-list li { padding: 13px; gap: 9px; border-radius: 10px; }
-.day-list .calendar-next-list .workspace-muted { background: transparent; padding: 0; display: block; }
 
 @container (max-width: 64rem) {
   .day-art { display: none; }

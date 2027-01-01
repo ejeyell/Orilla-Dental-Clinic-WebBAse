@@ -81,6 +81,7 @@
     <dialog class="appointment-dialog patient-dialog" id="patient-profile-dialog" aria-labelledby="patient-profile-heading">
       <form id="patient-profile-form" class="dialog-form-grid" method="post">
         <div class="dialog-heading"><h2 id="patient-profile-heading">New patient</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close patient form">×</button></div>
+        <p id="profile-match-help" class="dialog-description" role="status">Matching names and phone numbers merge automatically unless the birth dates or email addresses conflict.</p>
         <label>Full name <input name="name" required maxlength="100" autocomplete="name" /></label>
         <label>Phone number <input name="contact" type="tel" maxlength="30" autocomplete="tel" /></label>
         <label>Email <input name="email" type="email" maxlength="150" autocomplete="email" /></label>

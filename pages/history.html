@@ -80,6 +80,7 @@
                   <select id="history-type">
                     <option value="all">All activity</option>
                     <option value="appointment">Appointments</option>
+                    <option value="assignment">Clinician assignments</option>
                     <option value="follow-up">Follow-ups</option>
                     <option value="loan">Installments</option>
                     <option value="payment">Payments</option>
@@ -170,7 +171,8 @@
       const previous = pagination.querySelector("#history-prev");
       const next = pagination.querySelector("#history-next");
       const scopeId = new URLSearchParams(location.search).get("patient");
-      if (new URLSearchParams(location.search).get("type") === "payment") typeFilter.value = "payment";
+      const requestedType = new URLSearchParams(location.search).get("type");
+      if (["assignment", "payment"].includes(requestedType)) typeFilter.value = requestedType;
       let page = 1;
       if (scopeId !== null) {
         historyPage.querySelector("#history-all").hidden = false;
