@@ -624,6 +624,10 @@
           showFormMessage("Enter a patient name, contact number, and reason for the visit.");
           return;
         }
+        if ([details.name, details.reason].some((text) => (text.match(/\p{L}/gu) || []).length < 2)) {
+          showFormMessage("Use at least two letters in both the patient name and the reason for the visit.");
+          return;
+        }
         const id = editingId || globalThis.crypto?.randomUUID?.() || `appointment-${Date.now()}-${Math.random().toString(16).slice(2)}`;
         const chosenDentist = data.get("dentistId") || "";
         const submitButton = appointmentForm.querySelector("[type=submit]");

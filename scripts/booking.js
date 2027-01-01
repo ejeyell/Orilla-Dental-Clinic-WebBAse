@@ -5,6 +5,7 @@
   const attemptsKey = "orilla-dental-request-attempts-v1";
   const attemptWindow = 60_000;
   const attemptLimit = 5;
+  const browserAttemptLimit = 10;
   const suspensionDuration = 5 * 60_000;
   const defaultDentist = { id: "raul-orilla", name: "Dr. Raul A. Orilla", active: true };
 
@@ -71,8 +72,39 @@
     return normalizedName && phone ? `identity:${normalizedName}|${phone}` : "";
   }
 
+  // Share these checks between both public forms and the final locked write.
+  function requestFieldIssue({ name, contact, reason }) {
+    const fullName = String(name || "").trim().normalize("NFC");
+    const visit = String(reason || "").trim();
+    const number = String(contact || "").trim();
+    function filler(text) {
+      const letters = text.toLowerCase().replace(/[^\p{L}]/gu, "");
+      return [...letters].length < 2 || /^(.)\1+$/u.test(letters)
+        || /^(?:asdf(?:ghjkl?)?|qwerty(?:uiop)?|test(?:ing)?|sample|dummy|troll|spam|abc(?:def)?|xyz|none)+$/.test(letters)
+        || /(.)\1{4}/u.test(letters) || /^(.{2,4})\1{3,}$/u.test(letters);
+    }
+    if (fullName.length > 100 || filler(fullName)
+      || !/^[\p{L}][\p{L}\p{M} .’'‐‑-]*$/u.test(fullName)
+      || !/\p{L}\p{M}*\p{L}/u.test(fullName)) {
+      return { field: "name", message: "Enter your full name using at least two letters. Check the spelling before sending." };
+    }
+    const digits = phoneNumber(number);
+    if (number.length > 30 || !/^\+?[\d ()-]+$/.test(number)
+      || !/^\d{7,15}$/.test(digits) || (/^(?:09|639)/.test(digits) && !/^09\d{9}$/.test(digits))
+      || /^([0-9])\1+$/.test(digits) || /^09(\d)\1{8}$/.test(digits)
+      || "01234567890123456789".includes(digits) || "98765432109876543210".includes(digits)) {
+      return { field: "contact", message: "Enter a valid phone number. For a Philippine mobile number, use 09XX XXX XXXX or +63 9XX XXX XXXX." };
+    }
+    if (visit.length > 100 || filler(visit) || /(?:^n\/?a$|https?:\/\/|www\.|[<>]|\p{Cc})/iu.test(visit)) {
+      return { field: "reason", message: "Describe your reason for visiting in a few words or choose an option below. Leave out links." };
+    }
+    return null;
+  }
+
   // Called inside updateAppointments' schedule lock, including on duplicate attempts.
   function requestIssue(saved, settings, request) {
+    const invalid = requestFieldIssue(request);
+    if (invalid) return invalid.message;
     const phone = phoneNumber(request.contact);
     const patient = patientIdentity(request.name, phone);
     if (!patient) return "Enter a name and phone number with digits.";
@@ -85,11 +117,18 @@
       state.times = state.times.filter((time) => time > now - attemptWindow);
       if (!state.times.length && !(state.until > now)) delete attempts[key];
     }
+    // Limit rapid submissions even if the sender keeps changing numbers.
+    const browser = attempts.browser ??= { times: [] };
     const state = attempts[phone] ??= { times: [] };
-    if (!(state.until > now)) {
+    if (!(state.until > now) && !(browser.until > now)) {
+      browser.times.push(now);
+      if (browser.times.length > browserAttemptLimit) browser.until = now + suspensionDuration;
       state.times.push(now);
       if (state.times.length > attemptLimit) state.until = now + suspensionDuration;
       localStorage.setItem(attemptsKey, JSON.stringify(attempts));
+    }
+    if (browser.until > now) {
+      return `Too many attempts. New requests in this browser are paused until ${new Date(browser.until).toLocaleTimeString()}. You can still check your request status.`;
     }
     if (state.until > now) {
       return `Too many attempts. Requests for this number are paused until ${new Date(state.until).toLocaleTimeString()}. You can still check your request status.`;
@@ -339,7 +378,8 @@
 
   window.clinicBooking = {
     displayKey, callKey, clinician, dayQueue, updateCalls, watchDay, arrivalTime,
-    appointmentKey, settingsKey, readAppointments, readSettings, updateAppointments, updateSettings, requestIssue, patientIdentity,
+    appointmentKey, settingsKey, readAppointments, readSettings, updateAppointments, updateSettings,
+    requestIssue, requestFieldIssue, patientIdentity, phoneNumber,
     availability, bookingIssue, dentistName, dateKey, formatDate, formatTime, scheduleLabel, arrivalLabel, mountCalendar,
   };
 })();

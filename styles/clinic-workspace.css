@@ -178,6 +178,16 @@
 .merged-profiles { padding: 12px 18px; border-top: 1px solid var(--booking-border); }
 .merged-profiles summary { cursor: pointer; font-size: .86rem; font-weight: 650; color: var(--booking-accent); }
 .merged-profiles .patient-note { margin-top: 10px; }
+#merge-phones, #merge-verification {
+  background: var(--booking-selected);
+  color: var(--booking-text);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: .88rem;
+}
+#merge-verification:not([hidden]) { display: flex; flex-direction: row; align-items: center; gap: 10px; cursor: pointer; }
+#merge-verification input { width: 20px; height: 20px; flex: none; accent-color: var(--booking-accent); }
+.online-request-main > .workspace-link { display: inline-block; margin-top: 10px; }
 .patient-clinician { display: grid; gap: 5px; flex: 1 1 13rem; min-width: 0; font-size: .8rem; font-weight: 650; }
 .patient-clinician small { font-size: .74rem; font-weight: 400; }
 .patient-clinician .is-saved { color: var(--booking-open); }

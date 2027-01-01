@@ -123,11 +123,26 @@
   }
 
   const identity = window.clinicBooking.patientIdentity;
+  const phoneNumber = window.clinicBooking.phoneNumber;
+
+  // Older merges kept a secondary number in the archived source or previousContact.
+  function profilePhones(...profiles) {
+    const phones = new Map();
+    for (const profile of profiles) {
+      const numbers = [profile.contact, ...(profile.alternateContacts || []),
+        ...(profile.mergedProfiles || []).flatMap((item) => [item.contact, item.previousContact])];
+      for (const number of numbers) {
+        const key = phoneNumber(number);
+        if (key && !phones.has(key)) phones.set(key, number);
+      }
+    }
+    return [...phones.values()];
+  }
 
   function newProfile() {
     return {
       id: createId("PT"), updatedAt: new Date().toISOString(),
-      name: "", contact: "", email: "", birthDate: "", notes: "",
+      name: "", contact: "", alternateContacts: [], email: "", birthDate: "", notes: "",
       clinicianId: "", clinicianName: "", links: [], appointmentTeeth: {},
       mergedProfiles: [], followUps: [], extraTeeth: [], nextExtraTooth: 1,
     };
@@ -218,36 +233,66 @@
   }
 
   function patientLinks(entry) {
-    return [...entry.links, ...entry.sources.flatMap((source) => [source.key, source.identity]), identity(entry.name, entry.contact)].filter(Boolean);
+    return [...entry.links, ...entry.sources.flatMap((source) => [source.key, source.identity]),
+      ...profilePhones(entry).map((phone) => identity(entry.name, phone))].filter(Boolean);
   }
 
   function matchesPatient(entry, term) {
+    const digits = /^[+\d() .-]+$/.test(term) && phoneNumber(term);
+    if (digits && profilePhones(entry).some((number) => phoneNumber(number).includes(digits))) return true;
     return [entry, ...(entry.mergedProfiles || [])].some((profile) =>
-      [profile.name, profile.contact, profile.previousContact, profile.id].join(" ").toLocaleLowerCase().includes(term));
+      [patientNameKey(profile.name), profile.contact, profile.previousContact, profile.id].join(" ").toLocaleLowerCase().includes(patientNameKey(term)));
   }
 
   function patientNameKey(name) {
     return (name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
   }
 
-  function canMerge(source, target) {
-    const name = patientNameKey(source?.name);
-    return Boolean(name && target?.id && source.id !== target.id && name === patientNameKey(target.name));
+  // Only offer small corrections, never a directory-wide override. Ignore
+  // accents and punctuation here, but require the exact saved spelling below.
+  function closeSpelling(first, second) {
+    const letters = (value) => [...patientNameKey(value).normalize("NFD").replace(/[^\p{L}]/gu, "")];
+    const a = letters(first);
+    const b = letters(second);
+    const limit = Math.min(a.length, b.length) < 5 ? 1 : 2;
+    if (!a.length || !b.length || Math.abs(a.length - b.length) > limit) return false;
+    // Bounded edit distance with adjacent transpositions (e.g. Sanots / Santos).
+    function matches(i, j, remaining) {
+      while (i < a.length && a[i] === b[j]) { i++; j++; }
+      if (i === a.length || j === b.length) return a.length - i + b.length - j <= remaining;
+      if (!remaining) return false;
+      return matches(i + 1, j + 1, remaining - 1) || matches(i + 1, j, remaining - 1)
+        || matches(i, j + 1, remaining - 1)
+        || (a[i] === b[j + 1] && a[i + 1] === b[j] && matches(i + 2, j + 2, remaining - 1));
+    }
+    return matches(0, 0, limit);
   }
 
-  async function mergeProfiles(source, target, contact) {
-    if (!canMerge(source, target)) throw new Error("The full names must match.");
-    if (!source.id) {
-      const current = collectSources().find((item) => item.key === source.key);
-      if (!current || !canMerge(current.item, target) || current.item.contact !== source.contact) {
-        throw new Error("The pending profile changed.");
+  function canMerge(source, target, verifiedName = source.name) {
+    const name = patientNameKey(verifiedName);
+    return Boolean(name && target?.id && source.id !== target.id && name === patientNameKey(target.name)
+      && (name === patientNameKey(source.name) || closeSpelling(source.name, target.name)));
+  }
+
+  async function mergeProfiles(source, target, contact, correction) {
+    if (!canMerge(source, target, correction || source.name)) throw new Error("The full names must match.");
+    const phones = profilePhones(target, source);
+    if (!phones.includes(contact) && (phones.length || contact)) throw new Error("Choose a saved phone number.");
+    // Draft profiles have no IndexedDB timestamp. Recheck their original sources
+    // before linking them, including when staff verified a spelling correction.
+    const latest = new Map(collectSources().map((item) => [item.key, item]));
+    for (const original of [...source.sources, ...target.sources]) {
+      const current = latest.get(original.key);
+      if (!current || current.item.name !== original.item.name || current.item.contact !== original.item.contact) {
+        throw new Error("A linked visit or installment changed.");
       }
     }
     const { key, sources, ...merged } = structuredClone(target);
     merged.contact = contact;
-    merged.updatedAt = new Date().toISOString();
+    merged.alternateContacts = phones.filter((phone) => phone !== contact);
+    merged.updatedAt = new Date(Math.max(Date.now(), (Date.parse(target.updatedAt) || 0) + 1)).toISOString();
     merged.links = [...new Set([...patientLinks(target), ...patientLinks(source), source.key,
-      identity(target.name, contact)].filter(Boolean))];
+      ...phones.map((phone) => identity(target.name, phone))].filter(Boolean))];
     merged.followUps = [...(target.followUps || []), ...(source.followUps || [])];
     for (const field of ["birthDate", "email"]) merged[field] ||= source[field] || "";
     if (!target.clinicianId && source.clinicianId) {
@@ -257,6 +302,7 @@
     merged.mergedProfiles = [...(target.mergedProfiles || []), ...(source.mergedProfiles || []), {
       id: source.id, name: source.name, contact: source.contact, email: source.email, birthDate: source.birthDate,
       clinicianName: source.clinicianName, notes: source.notes, mergedAt: merged.updatedAt,
+      correctedTo: correction ? target.name : "",
       previousContact: target.contact !== contact ? target.contact : "",
     }];
 
@@ -282,7 +328,7 @@
         const read = profiles.get(profile.id);
         read.onsuccess = () => {
           if (!read.result || read.result.updatedAt !== profile.updatedAt
-            || patientNameKey(read.result.name) !== patientNameKey(target.name)) tx.abort();
+            || read.result.name !== profile.name) tx.abort();
         };
       }
       if (source.id) {
@@ -671,6 +717,9 @@
     const mergeForm = document.querySelector("#patient-merge-form");
     const mergeTarget = mergeForm.elements.destination;
     const mergePhone = mergeForm.elements.phone;
+    const mergeName = mergeForm.elements.verifiedName;
+    const verifyCorrection = mergeForm.elements.verifiedCorrection;
+    const phoneSummary = mergeForm.querySelector("#merge-phones");
     const mergeSubmit = mergeForm.querySelector("[type=submit]");
     const extraForm = document.querySelector("#extra-tooth-form");
     const removeExtra = extraForm.querySelector("#remove-extra-tooth");
@@ -746,7 +795,7 @@
           renderDetails(true);
         });
         row.setAttribute("aria-pressed", String(selected?.key === entry.key));
-        row.append(element("strong", entry.name), element("span", [entry.id || "Profile pending", entry.contact].filter(Boolean).join(" · ")));
+        row.append(element("strong", entry.name), element("span", [entry.id || "Profile pending", ...profilePhones(entry)].join(" · ")));
         directory.append(row);
       });
     }
@@ -783,15 +832,22 @@
 
     function updateMergePhone() {
       const target = mergeCandidates.find((entry) => entry.id === mergeTarget.value);
-      const phones = target ? [...new Set([target.contact, mergeSource.contact].filter(Boolean))] : [];
+      const phones = target ? profilePhones(target, mergeSource) : [];
       mergePhone.replaceChildren(...phones.map((number) => new Option(number, number)));
       if (!phones.length) mergePhone.add(new Option(target ? "No number on file" : "Choose a profile first", ""));
       mergePhone.disabled = phones.length < 2;
+      phoneSummary.textContent = phones.length ? `Numbers to keep · ${phones.join(" · ")}`
+        : target ? "Neither record has a phone number." : "All phone numbers will stay on the selected profile.";
+      const correction = Boolean(target && !canMerge(mergeSource, target));
+      verifyCorrection.checked = false;
+      verifyCorrection.required = correction;
+      verifyCorrection.disabled = verifyCorrection.closest("label").hidden = !correction;
       mergeSubmit.disabled = !target;
     }
 
     function filterMergeTargets() {
       const term = mergeForm.elements.filter.value.trim().toLocaleLowerCase();
+      mergeCandidates = entries.filter((item) => canMerge(mergeSource, item, mergeName.value));
       const matches = mergeCandidates.filter((entry) => matchesPatient(entry, term));
       mergeTarget.replaceChildren(new Option(matches.length ? "Choose a profile" : "No matching profiles", ""));
       for (const entry of matches) mergeTarget.add(new Option(profileLabel(entry), entry.id));
@@ -800,28 +856,42 @@
 
     function openMergeForm(entry) {
       mergeSource = entry;
-      mergeCandidates = entries.filter((item) => canMerge(entry, item));
       mergeForm.reset();
+      mergeName.value = entry.name;
       mergeForm.querySelector("#merge-source").textContent = `Merge from · ${profileLabel(entry)}`;
       announce("", false, mergeForm.querySelector("[data-dialog-message]"));
       filterMergeTargets();
       mergeForm.closest("dialog").showModal();
-      mergeForm.elements.filter.focus();
+      if (mergeCandidates.length) mergeTarget.focus();
+      else {
+        mergeName.focus();
+        mergeName.select();
+      }
     }
 
+    mergeName.addEventListener("input", filterMergeTargets);
     mergeForm.elements.filter.addEventListener("input", filterMergeTargets);
     mergeTarget.addEventListener("change", updateMergePhone);
     mergeForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const source = mergeSource;
       const target = mergeCandidates.find((entry) => entry.id === mergeTarget.value);
-      if (!canMerge(source, target) || mergeSubmit.disabled) return;
+      if (!canMerge(source, target, mergeName.value) || mergeSubmit.disabled) return;
+      const correction = canMerge(source, target) ? "" : mergeName.value.trim();
+      if (correction && !verifyCorrection.checked) return;
       const contact = mergePhone.value;
+      const phones = profilePhones(target, source);
       const error = mergeForm.querySelector("[data-dialog-message]");
       const differentBirthDates = source.birthDate && target.birthDate && source.birthDate !== target.birthDate;
       const accepted = await window.clinicDialogs.confirm({
-        title: differentBirthDates ? "Dates of birth differ. Merge anyway?" : "Merge these patient records?",
-        message: `Move ${profileLabel(source)} into ${profileLabel(target)}. Keep ${contact || "no phone number"}. The destination profile takes precedence. This cannot be undone.`,
+        title: differentBirthDates ? "Dates of birth differ. Merge anyway?"
+          : correction ? "Correct the name and merge?" : "Merge these patient records?",
+        message: [
+          `Move ${profileLabel(source)} into ${profileLabel(target)}.`,
+          correction && `The chart will use “${target.name}”. The original spelling stays in the merge history.`,
+          phones.length && `Keep ${phones.join(" and ")}. Primary phone · ${contact}.`,
+          "The selected profile keeps its ID. This cannot be undone.",
+        ].filter(Boolean).join(" "),
         accept: "Merge records", danger: true,
       });
       if (!accepted) return;
@@ -830,7 +900,7 @@
       }
       mergeSubmit.disabled = true;
       try {
-        await mergeProfiles(source, target, contact);
+        await mergeProfiles(source, target, contact, correction);
       } catch (err) {
         announce("Merge canceled. Check for changes or a phone number linked to another profile. Both records are unchanged.", true, error);
         return;
@@ -1699,15 +1769,18 @@
       const actions = element("div", "", "profile-actions");
       actions.append(button(entry.id ? "Edit profile" : "Create profile",
         entry.id ? "table-button dialog-trigger" : "primary-btn dialog-trigger", () => openProfileForm(entry)));
-      if (entries.some((item) => canMerge(entry, item))) {
-        actions.append(button("Merge to", "table-button dialog-trigger", () => openMergeForm(entry)));
+      const exact = entries.some((item) => canMerge(entry, item));
+      if (exact || entries.some((item) => canMerge(entry, item, item.name))) {
+        actions.append(button(exact ? "Merge to" : "Correct name & merge", "table-button dialog-trigger", () => openMergeForm(entry)));
       }
       if (entry.id) actions.append(button("Add record", "secondary-btn dialog-trigger", () => openRecordForm(entry)));
       heading.append(title, actions);
       profile.append(heading);
       const info = element("div", "", "patient-profile-info");
       const fields = element("dl", "", "patient-facts");
-      for (const [label, value] of [["Phone", entry.contact], ["Email", entry.email], ["Date of birth", entry.birthDate ? formatDate(entry.birthDate) : ""]]) {
+      const phones = profilePhones(entry);
+      for (const [label, value] of [[phones.length > 1 ? "Primary phone" : "Phone", phones[0]],
+        ["Other phones", phones.slice(1).join(" · ")], ["Email", entry.email], ["Date of birth", entry.birthDate ? formatDate(entry.birthDate) : ""]]) {
         if (!value) continue;
         const field = element("div");
         field.append(element("dt", label), element("dd", value));
@@ -1809,7 +1882,7 @@
         const previous = element("details", "", "merged-profiles");
         previous.append(element("summary", `Merged records (${entry.mergedProfiles.length})`));
         for (const item of entry.mergedProfiles) {
-          const info = [profileLabel(item), item.email, item.clinicianName, item.previousContact && `Previous phone ${item.previousContact}`];
+          const info = [profileLabel(item), item.correctedTo && `Name corrected to ${item.correctedTo}`, item.email, item.clinicianName, item.previousContact && `Previous phone ${item.previousContact}`];
           previous.append(element("p", [info.filter(Boolean).join(" · "), item.notes].filter(Boolean).join("\n"), "patient-note"));
         }
         profile.append(previous);
@@ -1895,7 +1968,13 @@
       for (const name of ["name", "contact", "email", "birthDate", "notes"]) profile[name] = String(fields.get(name)).trim();
       const errorMessage = profileForm.querySelector("[data-dialog-message]");
       if (!profile.name) return announce("Enter the patient’s name.", true, errorMessage);
-      profile.links = [...new Set([...(current?.links || []), ...(current?.sources || []).flatMap((source) => [source.key, source.identity]), identity(profile.name, profile.contact)].filter(Boolean))];
+      if (current?.mergedProfiles?.length) {
+        const phones = profilePhones(profile, current);
+        profile.contact = phones[0] || "";
+        profile.alternateContacts = phones.slice(1);
+      }
+      profile.links = [...new Set([...(current?.links || []), ...(current?.sources || []).flatMap((source) => [source.key, source.identity]),
+        ...profilePhones(profile).map((number) => identity(profile.name, number))].filter(Boolean))];
       const submit = profileForm.querySelector("[type=submit]");
       submit.disabled = true;
       try {
@@ -1907,7 +1986,7 @@
         announce("Patient profile saved.");
         refresh(true);
       } catch (error) {
-        announce(error.name === "ConstraintError" ? "A profile already owns one of these patient references. Search for the existing profile." : "The profile could not be saved. Reopen it if it was edited in another tab.", true, errorMessage);
+        announce(error.name === "ConstraintError" ? "That name and number already belong to a profile. Close this form and use the merge option after verifying the patient." : "The profile could not be saved. Reopen it if it was edited in another tab.", true, errorMessage);
       } finally { submit.disabled = false; }
     });
 

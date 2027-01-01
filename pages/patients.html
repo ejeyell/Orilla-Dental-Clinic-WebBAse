@@ -91,16 +91,24 @@
       <form id="patient-merge-form" class="dialog-form-grid" method="post">
         <div class="dialog-heading"><h2 id="patient-merge-heading">Merge patient records</h2><button class="dialog-close" type="button" data-close-dialog aria-label="Close merge form">×</button></div>
         <p class="dialog-description" id="merge-source"></p>
-        <label class="dialog-wide">Profiles with the same full name
-          <input type="search" name="filter" placeholder="Filter by phone or patient ID" autocomplete="off" />
+        <label>Verified full name
+          <input name="verifiedName" maxlength="100" required autocomplete="off" aria-describedby="merge-help" />
         </label>
-        <label class="dialog-wide">Merge to
+        <label>Filter matching profiles
+          <input type="search" name="filter" placeholder="Phone or patient ID" autocomplete="off" />
+        </label>
+        <p id="merge-help" class="dialog-description">For a minor typo, enter the patient's correct full name above. Only close spellings that match a saved name exactly can be merged.</p>
+        <label>Merge to
           <select name="destination" class="booking-select" required></select>
         </label>
-        <label class="dialog-wide">Phone number to keep
+        <label>Primary phone
           <select name="phone" class="booking-select" disabled></select>
         </label>
-        <p class="dialog-description">Confirm both records belong to the same person. The selected profile keeps its ID and combines both charts, files, visits and installments.</p>
+        <p class="dialog-description" id="merge-phones" role="status">All phone numbers will stay on the selected profile.</p>
+        <label class="dialog-wide" id="merge-verification" hidden>
+          <input type="checkbox" name="verifiedCorrection" disabled />
+          I verified the corrected name and confirmed both records belong to this patient.
+        </label>
         <p class="booking-feedback is-error" role="alert" data-dialog-message hidden></p>
         <div class="dialog-actions"><button class="cancel-btn" type="button" data-close-dialog>Cancel</button><button class="primary-btn" type="submit">Review merge</button></div>
       </form>

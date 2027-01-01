@@ -21,20 +21,20 @@
       <label>Full name
         <span class="input-wrap">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2c0-3 3-5 8-5s8 2 8 5v2"/></svg>
-          <input id="patient-name" name="name" type="text" placeholder="First and last name" autocomplete="name" maxlength="100" required />
+          <input id="patient-name" name="name" type="text" placeholder="First and last name" autocomplete="name" maxlength="100" required aria-describedby="request-message" />
         </span>
       </label>
       <label>Phone number
         <span class="input-wrap">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h4l2 5-3 2a16 16 0 0 0 7 7l2-3 5 2v4a2 2 0 0 1-2 2C9 21 3 15 2 5a2 2 0 0 1 2-2Z"/></svg>
-          <input id="patient-contact" name="contact" type="tel" placeholder="09XX XXX XXXX" autocomplete="tel" maxlength="30" required />
+          <input id="patient-contact" name="contact" type="tel" placeholder="09XX XXX XXXX" autocomplete="tel" maxlength="30" required aria-describedby="request-message" />
         </span>
       </label>
       <div>
         <label>Reason for visit
           <span class="input-wrap">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c-2 3 1 8 2 12 1 5 3 5 4 1 1-6 3-6 4 0 1 4 3 4 4-1 1-4 4-9 2-12-2-4-6-1-8-1S6 1 4 5Z"/></svg>
-            <input id="visit-reason" name="reason" type="text" placeholder="Type a reason or choose below" maxlength="100" required />
+            <input id="visit-reason" name="reason" type="text" placeholder="Type a reason or choose below" maxlength="100" required aria-describedby="request-message" />
           </span>
         </label>
         <div class="reason-options" role="group" aria-label="Common reasons for a visit">
@@ -242,7 +242,7 @@
     }
     const request = {
       id: globalThis.crypto?.randomUUID?.() || `request-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      name: form.elements.name.value.trim(),
+      name: form.elements.name.value.trim().replace(/\s+/g, " "),
       contact: contact.value.trim(),
       reason: reason.value.trim(),
       date: date.value,
@@ -254,9 +254,12 @@
       requestStatus: "pending",
       submittedAt: new Date().toISOString()
     };
-    if (!request.name || !request.reason || !/\d/.test(request.contact)) {
-      const field = !request.name ? form.elements.name : !/\d/.test(request.contact) ? contact : reason;
-      field.setCustomValidity(field === contact ? "Enter a phone number with digits." : "Please fill in this field.");
+    const invalid = booking.requestFieldIssue(request);
+    if (invalid) {
+      const field = form.elements[invalid.field];
+      showError(invalid.message);
+      field.focus();
+      field.setCustomValidity(invalid.message);
       field.reportValidity();
       return;
     }

@@ -134,7 +134,12 @@
           item.append(key, document.createTextNode(value));
           details.append(item);
         });
-        main.append(heading, details);
+        const record = document.createElement("a");
+        record.href = `patients.html?appointment=${encodeURIComponent(request.id)}`;
+        record.dataset.adminRoute = "";
+        record.className = "workspace-link";
+        record.textContent = "Open patient record";
+        main.append(heading, details, record);
 
         const actions = document.createElement("div");
         actions.className = "online-request-actions";
